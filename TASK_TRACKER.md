@@ -1,8 +1,8 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-11-26
+> 更新日期：2026-11-30
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一項任務：EVAL-001**。
+> **下一項任務：RET-001**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `DATA-004 DONE`（本機驗收通過，Git 提交待完成）；`EVAL-001 TODO` |
-| Completed | `6 / 19`（以表格任務 ID 為準） |
+| Status | `EVAL-001 DONE`；`RET-001 TODO` |
+| Completed | `7 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `12add3d`；DATA-004 驗收基於當時的工作區，DVC 指標尚未提交 |
-| Last passing tests | `uv run pytest -q`：18 passed；`uv run ruff check .`、`uv run ruff format --check .`、`uv lock --check` 通過 |
-| Next task after active | `EVAL-001`，驗證 Recall、MRR 和 nDCG 的計算 |
-| Last session summary | DVC 3.67.1 已驗證原始資料 9 個檔案與正式產物 4 個 Parquet 的本機快照 |
+| Last verified Git commit | `48e55ea`；EVAL-001 驗收包含工作區改動 |
+| Last passing tests | `uv run --locked pytest -q`：34 passed；Ruff lint／format、`uv lock --check` 通過 |
+| Next task after active | `RET-001`，建立 BM25 validation baseline |
+| Last session summary | 單題 Recall、reciprocal rank 和二元 nDCG 通過 16 個合成案例 |
 
 ## 任務清單
 
@@ -36,7 +36,7 @@
 
 ### Week 3–4：三種 Baseline
 
-- [ ] **EVAL-001** — retrieval metric unit tests（Recall/MRR/nDCG）；證據：pytest output。
+- [x] **EVAL-001**（`DONE`）— 文件級 Recall、reciprocal rank、二元 nDCG；證據：專項 16 passed、全套 34 passed。
 - [ ] **RET-001** — BM25 baseline；證據：validation metrics。
 - [ ] **RET-002** — Original embedding + dense baseline；證據：model/index manifest 和 metrics。
 - [ ] **RET-003** — Hybrid baseline；證據：same-split comparison + case analysis。
@@ -68,6 +68,13 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-11-30 — EVAL-001 指標驗收完成
+
+- **Changed files:** `src/techqa_rag/`、`tests/test_retrieval_metrics.py`、`pyproject.toml`、`README.md`、`TASK_TRACKER.md`。
+- **Validation:** WSL 執行 `uv run --locked pytest -q tests/test_retrieval_metrics.py` 為 16 passed，`uv run --locked pytest -q` 為 34 passed；`uv run --locked ruff check .`、`uv run --locked ruff format --check .` 和 `uv lock --check` 通過。
+- **Scope:** 合成 fixture 驗證文件排序、重複、空排名、截斷及缺正向標註。使用固定輸入，無隨機抽樣、真實 split 或模型／索引產物。
+- **Next:** `RET-001`，以凍結 validation split 跑 BM25，依 DATA-003 已知正向文件標註記錄評估分母。
 
 ### 2026-11-26 — DATA-004 DVC 本機驗收完成
 

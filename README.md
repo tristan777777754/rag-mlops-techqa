@@ -81,3 +81,11 @@ uv run python scripts/build_data002_chunks.py
 ```
 
 `uv` 依鎖檔安裝 `tokenizers`。第一次執行會下載固定 MiniLM revision 的 `tokenizer.json`。輸出 `data/processed/chunks.parquet`，正文上限 200 tokens，目標重疊 32 tokens，embedding 輸入上限 256 tokens。腳本會保留既有輸出。
+
+## EVAL-001 評估指標測試
+
+```bash
+uv run --locked pytest -q tests/test_retrieval_metrics.py
+```
+
+這組測試使用合成的文件 ID 與已知正向標註驗證單題 Recall、reciprocal rank 和二元 nDCG。把 chunk ID 映射成母文件 ID 後再傳入指標函式。函式保留每份文件第一次出現的位置，再取前 K 名。正式評估時，對有已知正向文件的題目取平均並記錄分母，另外統計不可回答與缺少正向標註的題數。第一個實際評估是 RET-001 的 BM25 validation baseline。

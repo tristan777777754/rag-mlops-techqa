@@ -89,3 +89,13 @@ uv run --locked pytest -q tests/test_retrieval_metrics.py
 ```
 
 這組測試使用合成的文件 ID 與已知正向標註驗證單題 Recall、reciprocal rank 和二元 nDCG。把 chunk ID 映射成母文件 ID 後再傳入指標函式。函式保留每份文件第一次出現的位置，再取前 K 名。正式評估時，對有已知正向文件的題目取平均並記錄分母，另外統計不可回答與缺少正向標註的題數。第一個實際評估是 RET-001 的 BM25 validation baseline。
+
+## RET-001 BM25 驗證集基準
+
+備妥 `data/processed/` 下的 `chunks.parquet`、`queries.parquet`、`qrels.parquet` 後，在 WSL 的 repo 根目錄執行：
+
+```bash
+PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 --split val
+```
+
+預設寫入 [BM25 報告](reports/baselines/bm25_val.json)。用 `--output` 指定其他路徑可保留既有報告。索引在記憶體中建立，並共用於全部評分題目。報告包含每題前十份不同文件、平均分數、資料與程式雜湊，以及評分分母。136 道驗證題中有 89 道具已知正向文件的可回答題納入評分。另有 45 道標為不可回答及 2 道缺少正向標註。報告僅衡量已知相關文件的檢索表現。

@@ -2,7 +2,7 @@
 
 > 更新日期：2026-11-30
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一項任務：RET-001**。
+> **下一項任務：RET-002**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `EVAL-001 DONE`；`RET-001 TODO` |
-| Completed | `7 / 19`（以表格任務 ID 為準） |
+| Status | `RET-001 DONE`；`RET-002 TODO` |
+| Completed | `8 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `48e55ea`；EVAL-001 驗收包含工作區改動 |
+| Last verified Git commit | `b3599b4`；RET-001 驗收包含工作區改動，報告記錄程式檔雜湊 |
 | Last passing tests | `uv run --locked pytest -q`：34 passed；Ruff lint／format、`uv lock --check` 通過 |
-| Next task after active | `RET-001`，建立 BM25 validation baseline |
-| Last session summary | 單題 Recall、reciprocal rank 和二元 nDCG 通過 16 個合成案例 |
+| Next task after active | `RET-002`，建立預訓練 embedding 的 dense baseline |
+| Last session summary | BM25 重跑確認 89 題的排名和分數完全一致 |
 
 ## 任務清單
 
@@ -37,7 +37,7 @@
 ### Week 3–4：三種 Baseline
 
 - [x] **EVAL-001**（`DONE`）— 文件級 Recall、reciprocal rank、二元 nDCG；證據：專項 16 passed、全套 34 passed。
-- [ ] **RET-001** — BM25 baseline；證據：validation metrics。
+- [x] **RET-001**（`DONE`）— BM25 validation baseline；證據：[報告](reports/baselines/bm25_val.json)，重跑的分母、指標及逐題排名一致。
 - [ ] **RET-002** — Original embedding + dense baseline；證據：model/index manifest 和 metrics。
 - [ ] **RET-003** — Hybrid baseline；證據：same-split comparison + case analysis。
 
@@ -68,6 +68,14 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-11-30 — RET-001 BM25 baseline 驗收完成
+
+- **Evidence:** `reports/baselines/bm25_val.json` SHA-256 `cefaa9781b1de5ffea804a323387067690889ec719ba3b93960e3519bf8a6056`，含固定資料版本、seed 42、切分與語料雜湊、chunker 版本、BM25 設定及逐題排名。
+- **Metrics:** Validation 136 題中，89 題具已知正向文件並納入評分，45 題標為不可回答，2 題缺少正向標註。文件級 Recall@1/5/10 為 0.3933／0.5393／0.6180，MRR@10 為 0.4582，nDCG@10 為 0.4961。
+- **Validation:** WSL 以 `PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 --split val` 重跑並比對報告，分母、五項指標及 89 題排名一致。`uv run --locked pytest -q` 為 34 passed，Ruff lint／format 及 `uv lock --check` 通過。
+- **Changed files:** `scripts/run_baseline.py`、`src/techqa_rag/retrieval/`、報告、`README.md`、`TASK_TRACKER.md`。
+- **Next:** `RET-002`。此輪只評估已知標註文件的檢索表現，凍結 test split 未執行。
 
 ### 2026-11-30 — EVAL-001 指標驗收完成
 

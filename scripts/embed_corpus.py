@@ -1,11 +1,16 @@
 import argparse
 from pathlib import Path
-
+import json
+from hashlib import file_digest
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 from sentence_transformers import SentenceTransformer
+
+def sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
 
 
 def main() -> None:
@@ -24,7 +29,12 @@ def main() -> None:
     if model.max_seq_length != config["max_seq_length"]:
         raise ValueError("Model max sequence length differs from config")
 
-    corpus = pq.ParquetFile("data/processed/chunks.parquet")
+    chunks_path = Path("data/processed/chunks.parquet")
+    parquet = pq.ParquetFile(chunks_path)
+    versions = parquet.read(columns=["chunker_version"]).column(0)
+    (chunker_version,) = versions.unique().to_pylist()
+
+    
     schema = pa.schema([
         ("chunk_id", pa.string()),
         ("doc_id", pa.string()),
@@ -34,7 +44,7 @@ def main() -> None:
     count = 0
     with args.output.open("xb") as output:
         with pq.ParquetWriter(output, schema) as writer:
-            for batch in corpus.iter_batches(
+            for batch in parquet.iter_batches(
                 batch_size=32, columns=["chunk_id", "doc_id", "text"]
             ):
                 if args.limit is not None:
@@ -60,6 +70,27 @@ def main() -> None:
                 count += batch.num_rows
                 if count == args.limit:
                     break
+    embedding_sha256 = sha256(args.output)
+    manifest = {
+        "schema_version": 1,
+        "index_version": embedding_sha256,
+        "model_id": config["model_id"],
+        "model_revision": config["revision"],
+        "embedding_dim": config["embedding_dim"],
+        "max_seq_length": config["max_seq_length"],
+        "normalized_embeddings": True,
+        "chunker_version": chunker_version,
+        "chunks_sha256": sha256(chunks_path),
+        "embeddings_sha256": embedding_sha256,
+        "indexed_chunk_count": count,
+        "corpus_chunk_count": parquet.metadata.num_rows,
+        "requested_limit": args.limit,
+    }
+    manifest_path = args.output.with_suffix(".manifest.json")
+
+    with manifest_path.open("x", encoding="utf-8") as stream:
+        json.dump(manifest, stream, indent=2)
+        stream.write("\n")
 
     print(f"Wrote {count} embeddings to {args.output}")
 

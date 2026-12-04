@@ -2,7 +2,7 @@
 
 > 更新日期：2026-12-04
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一項任務：RET-003**。
+> **下一步：審查 Gate B，再決定是否啟動 TRAIN-001**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `RET-002 DONE`；`RET-003 TODO` |
-| Completed | `9 / 19`（以表格任務 ID 為準） |
-| Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `4107ed0`；RET-002 驗收包含工作區改動，報告記錄程式檔雜湊 |
-| Last passing tests | `uv run --locked pytest -q`：34 passed；Ruff lint／format、`uv lock --check` 通過 |
-| Next task after active | `RET-003`，建立 Hybrid baseline |
-| Last session summary | 鎖定 CPU 環境重跑，Dense 與 BM25 各自重現 89 題的排名和分數 |
+| Status | `RET-003 DONE`；Gate B `PENDING` |
+| Completed | `10 / 19`（以表格任務 ID 為準） |
+| Current blocker | Gate B 待審查；595 筆已知正向文件的覆蓋限制繼續適用 |
+| Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
+| Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
+| Next task after active | Gate B 審查；通過後進入 `TRAIN-001` |
+| Last session summary | 確認三組 baseline 的 validation 輸入與標註一致，補齊比較報告與 10 個案例連結 |
 
 ## 任務清單
 
@@ -39,7 +39,7 @@
 - [x] **EVAL-001**（`DONE`）— 文件級 Recall、reciprocal rank、二元 nDCG；證據：專項 16 passed、全套 34 passed。
 - [x] **RET-001**（`DONE`）— BM25 validation baseline；證據：[報告](reports/baselines/bm25_val.json)，重跑的分母、指標及逐題排名一致。
 - [x] **RET-002**（`DONE`）— 預訓練 MiniLM dense baseline；證據：[報告與 index manifest](reports/baselines/dense_val.json)及下方驗收紀錄。
-- [ ] **RET-003** — Hybrid baseline；證據：same-split comparison + case analysis。
+- [x] **RET-003**（`DONE`）— BM25 + Dense RRF Hybrid baseline。證據：[Hybrid validation 報告](reports/baselines/hybrid_val.json)、[三組 baseline 比較](reports/baseline_results.md)、[10 個案例](reports/baselines/hybrid_val_cases.md)。
 
 ### Week 5–6：訓練與實驗管理
 
@@ -64,10 +64,17 @@
 | Gate | 必須回答的問題 | Decision | Evidence |
 |---|---|---|---|
 | A — data labels | contexts 能作為 relevant evidence 嗎？weak/gold 分得清楚嗎？ | `NO_GO_SOURCE_AS_GOLD` | `reports/relevance_review.csv`、`reports/relevance_review_summary.md`：1 筆明顯不切題、3 筆不確定、2 筆空答案及 34 筆 AI 初審；不能把 NVIDIA contexts 直接當 gold。`DATA-003` 另從原始 TechQA 人工標註核對並匯出 595 筆已知正向文件 qrels，來源與限制見 `reports/data003_labels.md`。 |
-| B — evaluation | 無 leakage，baseline 在 fixed corpus + val qrels 上可重跑嗎？ | `PENDING` | — |
+| B — evaluation | 無 leakage，baseline 在 fixed corpus + val qrels 上可重跑嗎？ | `PENDING` | [三組 validation baseline 比較](reports/baseline_results.md) |
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-04 — RET-003 Hybrid baseline 驗收完成
+
+- **Evidence:** [Hybrid validation 報告](reports/baselines/hybrid_val.json)、[三組 baseline 比較](reports/baseline_results.md)、[10 個案例](reports/baselines/hybrid_val_cases.md)。
+- **Validation:** 使用者在 WSL 以 `uv run --locked --group dense` 執行 `scripts/run_baseline.py --retriever hybrid`，使用 RET-002 的全量向量。Validation 共 136 題，89 題納入評分。Recall@1/5/10 為 0.4045／0.6292／0.6854，MRR@10 為 0.5061，nDCG@10 為 0.5498，與排名融合試算一致。
+- **Next:** 完成 Gate B 評估審查後，接續 `TRAIN-001`。
+
 
 ### 2026-12-04 — RET-002 Dense baseline 驗收完成
 

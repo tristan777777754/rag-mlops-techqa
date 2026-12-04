@@ -1,8 +1,8 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-11-30
+> 更新日期：2026-12-04
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一項任務：RET-002**。
+> **下一項任務：RET-003**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `RET-001 DONE`；`RET-002 TODO` |
-| Completed | `8 / 19`（以表格任務 ID 為準） |
+| Status | `RET-002 DONE`；`RET-003 TODO` |
+| Completed | `9 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `b3599b4`；RET-001 驗收包含工作區改動，報告記錄程式檔雜湊 |
+| Last verified Git commit | `4107ed0`；RET-002 驗收包含工作區改動，報告記錄程式檔雜湊 |
 | Last passing tests | `uv run --locked pytest -q`：34 passed；Ruff lint／format、`uv lock --check` 通過 |
-| Next task after active | `RET-002`，建立預訓練 embedding 的 dense baseline |
-| Last session summary | BM25 重跑確認 89 題的排名和分數完全一致 |
+| Next task after active | `RET-003`，建立 Hybrid baseline |
+| Last session summary | 鎖定 CPU 環境重跑，Dense 與 BM25 各自重現 89 題的排名和分數 |
 
 ## 任務清單
 
@@ -38,7 +38,7 @@
 
 - [x] **EVAL-001**（`DONE`）— 文件級 Recall、reciprocal rank、二元 nDCG；證據：專項 16 passed、全套 34 passed。
 - [x] **RET-001**（`DONE`）— BM25 validation baseline；證據：[報告](reports/baselines/bm25_val.json)，重跑的分母、指標及逐題排名一致。
-- [ ] **RET-002** — Original embedding + dense baseline；證據：model/index manifest 和 metrics。
+- [x] **RET-002**（`DONE`）— 預訓練 MiniLM dense baseline；證據：[報告與 index manifest](reports/baselines/dense_val.json)及下方驗收紀錄。
 - [ ] **RET-003** — Hybrid baseline；證據：same-split comparison + case analysis。
 
 ### Week 5–6：訓練與實驗管理
@@ -68,6 +68,13 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-04 — RET-002 Dense baseline 驗收完成
+
+- **Evidence:** `reports/baselines/dense_val.json` SHA-256 `159b1d710338ca789dc8b69402b2f250184686d0c70f50cbc76109a174bfa405`。內含模型 revision、195,348 筆索引 manifest、CPU 套件版本與 lockfile 雜湊。
+- **Metrics:** Validation 136 題中 89 題納入評分，45 題標為不可回答，2 題缺少正向標註。Recall@1/5/10 為 0.4045／0.5843／0.6292，MRR@10 為 0.4761，nDCG@10 為 0.5129。與 BM25 的 chunks、queries、qrels、切分 manifest 雜湊一致。
+- **Validation:** WSL 用 README 的 `uv run --locked --group dense` 指令重跑評估，沿用既有全量向量，逐題排名、分數及指標與試跑一致。鎖定環境重建 8 筆向量並驗證 ID、384 維和 SHA-256。BM25 以 `uv run --locked` 重跑，逐題排名與分數一致。34 個 pytest 測試及 Ruff lint／format、`uv lock --check` 通過。
+- **Scope:** 全量向量沿用先前臨時環境產物。這次鎖定環境的重建驗證為 8 筆。凍結 test split 未執行。
 
 ### 2026-11-30 — RET-001 BM25 baseline 驗收完成
 

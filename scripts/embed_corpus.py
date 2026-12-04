@@ -1,12 +1,14 @@
 import argparse
-from pathlib import Path
 import json
 from hashlib import file_digest
+from pathlib import Path
+
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 import yaml
 from sentence_transformers import SentenceTransformer
+
 
 def sha256(path: Path) -> str:
     with path.open("rb") as stream:
@@ -34,42 +36,47 @@ def main() -> None:
     versions = parquet.read(columns=["chunker_version"]).column(0)
     (chunker_version,) = versions.unique().to_pylist()
 
-    
-    schema = pa.schema([
-        ("chunk_id", pa.string()),
-        ("doc_id", pa.string()),
-        ("embedding", pa.list_(pa.float32(), dimension)),
-    ])
+    schema = pa.schema(
+        [
+            ("chunk_id", pa.string()),
+            ("doc_id", pa.string()),
+            ("embedding", pa.list_(pa.float32(), dimension)),
+        ]
+    )
 
     count = 0
-    with args.output.open("xb") as output:
-        with pq.ParquetWriter(output, schema) as writer:
-            for batch in parquet.iter_batches(
-                batch_size=32, columns=["chunk_id", "doc_id", "text"]
-            ):
-                if args.limit is not None:
-                    batch = batch.slice(0, args.limit - count)
+    with args.output.open("xb") as output, pq.ParquetWriter(output, schema) as writer:
+        for batch in parquet.iter_batches(
+            batch_size=32, columns=["chunk_id", "doc_id", "text"]
+        ):
+            if args.limit is not None:
+                batch = batch.slice(0, args.limit - count)
 
-                vectors = model.encode(
-                    batch.column("text").to_pylist(),
-                    batch_size=32,
-                    normalize_embeddings=True,
+            vectors = model.encode(
+                batch.column("text").to_pylist(),
+                batch_size=32,
+                normalize_embeddings=True,
+            )
+            if vectors.shape != (batch.num_rows, dimension):
+                raise ValueError(f"Unexpected embedding shape: {vectors.shape}")
+            if not np.isfinite(vectors).all():
+                raise ValueError("Embedding batch contains non-finite values")
+
+            writer.write_table(
+                pa.Table.from_arrays(
+                    [
+                        batch.column("chunk_id"),
+                        batch.column("doc_id"),
+                        pa.FixedSizeListArray.from_arrays(
+                            pa.array(vectors.ravel(), type=pa.float32()), dimension
+                        ),
+                    ],
+                    schema=schema,
                 )
-                if vectors.shape != (batch.num_rows, dimension):
-                    raise ValueError(f"Unexpected embedding shape: {vectors.shape}")
-                if not np.isfinite(vectors).all():
-                    raise ValueError("Embedding batch contains non-finite values")
-
-                writer.write_table(pa.Table.from_arrays([
-                    batch.column("chunk_id"),
-                    batch.column("doc_id"),
-                    pa.FixedSizeListArray.from_arrays(
-                        pa.array(vectors.ravel(), type=pa.float32()), dimension
-                    ),
-                ], schema=schema))
-                count += batch.num_rows
-                if count == args.limit:
-                    break
+            )
+            count += batch.num_rows
+            if count == args.limit:
+                break
     embedding_sha256 = sha256(args.output)
     manifest = {
         "schema_version": 1,

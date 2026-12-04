@@ -99,3 +99,18 @@ PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 -
 ```
 
 預設寫入 [BM25 報告](reports/baselines/bm25_val.json)。用 `--output` 指定其他路徑可保留既有報告。索引在記憶體中建立，並共用於全部評分題目。報告包含每題前十份不同文件、平均分數、資料與程式雜湊，以及評分分母。136 道驗證題中有 89 道具已知正向文件的可回答題納入評分。另有 45 道標為不可回答及 2 道缺少正向標註。報告僅衡量已知相關文件的檢索表現。
+
+## RET-002 Dense 驗證集基準
+
+在 WSL 的 repo 根目錄執行下列命令。首次執行需要下載 CPU 套件和固定版本的 MiniLM 模型。
+
+```bash
+out_dir="$(mktemp -d /tmp/techqa-dense.XXXXXX)"
+uv run --locked --group dense python scripts/embed_corpus.py \
+  --output "$out_dir/embeddings.parquet"
+PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
+  --retriever dense --split val --embeddings "$out_dir/embeddings.parquet" \
+  --output "$out_dir/dense_val.json"
+```
+
+`dense` 依賴群組提供 Sentence Transformers、CPU PyTorch 和 NumPy。向量與 ID 存於 Parquet，旁邊的 manifest 記錄模型 revision、chunker 版本及輸入和輸出雜湊。查詢和 chunks 使用同一模型編碼，依 cosine similarity 取前十份不同文件。評估沿用 BM25 的 validation 題目及 qrels；已知相關標註的覆蓋限制仍適用。

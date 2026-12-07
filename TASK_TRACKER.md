@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-05
+> 更新日期：2026-12-07
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：執行 TRAIN-001 的 MiniLM CPU smoke test**。
+> **下一步：開始 EVAL-002，整理候選與原版的品質及延遲比較**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | TRAIN-001 |
-| Status | Gate B `PASS`；`TRAIN-001 IN_PROGRESS` |
-| Completed | `10 / 19`（以表格任務 ID 為準） |
+| Active task | 無 |
+| Status | Gate B `PASS`；`TRAIN-001 DONE` |
+| Completed | `11 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
 | Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
-| Next task after active | 完成 TRAIN-001 驗收後進入 `EVAL-002` |
-| Last session summary | 確認 Gate B 證據，準備 80 筆 train 配對供 CPU 試跑 |
+| Next task after active | `EVAL-002` |
+| Last session summary | 兩筆 MLflow run 已驗證；兩個微調候選的 validation 指標均低於 RET-002 |
 
 ## 任務清單
 
@@ -43,7 +43,7 @@
 
 ### Week 5–6：訓練與實驗管理
 
-- [ ] **TRAIN-001**（`IN_PROGRESS`）— Embedding fine-tuning + smoke run；證據：training run、config、checkpoint、val 指標。
+- [x] **TRAIN-001**（`DONE`）— CPU embedding fine-tuning、checkpoint 重載、全量 validation、兩筆 MLflow runs；證據見下方驗收紀錄。
 - [ ] **EVAL-002** — 相同 eval set 的 candidate report；證據：base vs fine-tuned 比較、品質/延遲 tradeoff。
 - [ ] **OPS-001** — MLflow tracking、candidate registry、gate；證據：run ids、pass/fail gate demo。
 
@@ -68,6 +68,31 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-07 — TRAIN-001 MLflow 驗收完成
+
+- **Evidence:** 本機 SQLite 的 `TechQA TRAIN-001` 實驗中，80 筆 run `4ef56701d3b54dc7abca0eb6d35cfa83` 與 284 筆 run `3bb525e6ff5f413db93a5b2d20061d0d` 均為 `FINISHED`。
+- **Validation:** 核對 20／71 步、89 題計分分母、五項 validation 指標與本機 artifact。兩筆都包含 checkpoint 權重、`dense_val.json`、`smoke_run.json` 和索引 manifest。
+- **Next:** EVAL-002 比較原版和候選的品質及延遲。保留兩輪負結果供追溯。
+
+### 2026-12-07 — TRAIN-001 284 筆候選 validation
+
+- **Evidence:** 使用者在 WSL 使用全部 284 組 train 配對，以 CPU、seed 42、batch 4、learning rate 2e-5 完成 1 epoch、71 次 optimizer 更新；checkpoint 重載成功。產物在 `/home/tristan/techqa-runs/minilm-284/`，含 `smoke_run.json`、`dense_val.json` 及 195,348 筆向量的索引與 manifest。
+- **Validation:** 三份報告共有四項相同的輸入資料雜湊與相同評分政策，136 題中 89 題納入計分。284 筆候選的 Recall@1/5/10 為 0.3820／0.5730／0.5955，MRR@10 為 0.4558，nDCG@10 為 0.4903。相較 80 筆版本，Recall@1、MRR@10 與 nDCG@10 回升，Recall@5/10 持平；五項仍低於 RET-002。
+- **Provenance:** 評估 commit `ca0d5b876d9167a8b0b905209f6193f7d743906c`；checkpoint 權重 SHA-256 `588913e2f4ffc1c7f61a19ffc71f9ade34ba52456f4cc803e2689fb75f2f1267`；index manifest SHA-256 `9e9a6d1d43dbafd9f2189597611f6c797c4cd5152b9be5d27203d3c09fc484e8`。
+- **Scope:** 單一 seed；資料筆數與更新步數同時增加。兩個候選保留為負結果，MLflow run 待補。
+
+### 2026-12-07 — TRAIN-001 微調候選 validation 退步
+
+- **Evidence:** 使用者在 WSL 建立 195,348 筆候選向量並執行 dense validation，報告為 `/home/tristan/techqa-runs/minilm-smoke-02/dense_val.json`。基準是 [RET-002](reports/baselines/dense_val.json)。
+- **Validation:** 兩份報告的 chunks、queries、qrels、split manifest 雜湊一致，評分分母 89／136。Recall@1/5/10 為 0.3483／0.5730／0.5955，MRR@10 為 0.4442，nDCG@10 為 0.4819。相對 RET-002，五項差值依序為 -0.0562／-0.0113／-0.0337／-0.0319／-0.0310。
+- **Scope:** 單一 seed 42、80 筆 train 配對、1 epoch、20 步。保留負結果；尚無 MLflow run 或正式訓練驗收。兩份報告的檢索入口程式雜湊不同。
+
+### 2026-12-07 — TRAIN-001 CPU smoke test 通過
+
+- **Validation:** 使用者在 WSL 執行 `build_train_smoke_pairs.py` 與 `train_embedding_smoke.py`。284 組候選抽樣 80 組，完成 20 次 optimizer 更新，checkpoint 重新載入成功。
+- **Evidence:** `/home/tristan/techqa-runs/minilm-smoke-02/checkpoint`、同目錄 `smoke_run.json`。
+- **Next:** 為該 checkpoint 建立相容的文件索引，評估同一 validation split。
 
 ### 2026-12-05 — Gate B 通過，TRAIN-001 開始
 

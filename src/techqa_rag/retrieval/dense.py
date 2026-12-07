@@ -1,5 +1,6 @@
 import json
 from collections.abc import Iterator
+from hashlib import file_digest
 from pathlib import Path
 
 import numpy as np
@@ -33,11 +34,14 @@ class DenseIndex:
         self.chunk_ids = table["chunk_id"].to_pylist()
         self.doc_ids = table["doc_id"].to_pylist()
 
-        self.model = SentenceTransformer(
-            self.manifest["model_id"],
-            revision=self.manifest["model_revision"],
-            device="cpu",
-        )
+        model_id = self.manifest["model_id"]
+        revision = self.manifest["model_revision"]
+        if self.manifest.get("local_checkpoint"):
+            with (Path(model_id) / "model.safetensors").open("rb") as weights:
+                if file_digest(weights, "sha256").hexdigest() != revision:
+                    raise ValueError("Checkpoint weights differ from index manifest")
+            revision = None
+        self.model = SentenceTransformer(model_id, revision=revision, device="cpu")
         if self.model.max_seq_length != self.manifest["max_seq_length"]:
             raise ValueError("Model max sequence length differs from manifest")
 

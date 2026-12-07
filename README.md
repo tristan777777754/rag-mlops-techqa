@@ -117,17 +117,67 @@ PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
 
 ## TRAIN-001 CPU smoke test
 
-Run from the repository root in WSL. Supply the train-only Parquet and
-keep its sampling metadata in the same directory as `metadata.json`.
+Run from the repository root in WSL. The pair builder selects 80 of the 284 eligible train pairs using seed 42. The trainer reads the train-only Parquet and
+expects its sampling metadata in the same directory as `metadata.json`.
 Choose a new output directory for each run.
 
 ```bash
+uv run --locked python scripts/build_train_smoke_pairs.py --output "$HOME/techqa-runs/train001-pairs"
 uv run --locked --group dense python scripts/train_embedding_smoke.py \
-  --pairs /tmp/techqa-train001-0tjwqc5t/train_pairs.parquet \
-  --output /tmp/techqa-minilm-smoke-01
+  --pairs "$HOME/techqa-runs/train001-pairs/train_pairs.parquet" \
+  --output "$HOME/techqa-runs/minilm-smoke-02"
 ```
 
 The script loads the baseline revision from `configs/dense.yaml`, runs one
 epoch on CPU, and saves a reload-checked checkpoint and `smoke_run.json`.
 This smoke test checks training and model serialization. Retrieval evaluation
 requires encoding the corpus with the saved checkpoint.
+
+### Validate the smoke checkpoint
+
+From WSL, build a separate index using the saved checkpoint and run dense
+validation against that index. Use a new output filename for each run.
+
+```bash
+run_dir="$HOME/techqa-runs/minilm-smoke-02"
+uv run --locked --group dense python scripts/embed_corpus.py \
+  --checkpoint "$run_dir/checkpoint" --output "$run_dir/embeddings.parquet"
+PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
+  --retriever dense --split val --embeddings "$run_dir/embeddings.parquet" \
+  --output "$run_dir/dense_val.json"
+```
+
+For an encoding sanity check, add `--limit 8` and use a separate output.
+Validation requires a full corpus index. The manifest records the checkpoint
+path and weights SHA-256 so query encoding uses the indexed model.
+
+### Run with all eligible training pairs
+
+Add `--all-pairs` to the pair builder to select all 284 eligible pairs.
+Train from the same baseline revision with the same hyperparameters and
+use a separate output directory for the resulting checkpoint.
+
+```bash
+uv run --locked python scripts/build_train_smoke_pairs.py --all-pairs \
+  --output "$HOME/techqa-runs/train001-pairs-284"
+uv run --locked --group dense python scripts/train_embedding_smoke.py \
+  --pairs "$HOME/techqa-runs/train001-pairs-284/train_pairs.parquet" \
+  --output "$HOME/techqa-runs/minilm-284"
+```
+
+### Import completed runs into local MLflow
+
+Use a separate uv project with a locked MLflow dependency at
+`~/techqa-mlflow`. From this repository in WSL, run:
+
+```bash
+uv run --locked --project "$HOME/techqa-mlflow" python scripts/log_training_run.py \
+  --store "$HOME/techqa-mlflow/tracking" \
+  "$HOME/techqa-runs/minilm-smoke-02" "$HOME/techqa-runs/minilm-284"
+uv run --locked --project "$HOME/techqa-mlflow" mlflow server \
+  --host 127.0.0.1 --port 5000 --no-serve-artifacts \
+  --backend-store-uri "sqlite:///$HOME/techqa-mlflow/tracking/mlflow.db"
+```
+
+Open http://127.0.0.1:5000 and select **TechQA TRAIN-001**. The import
+copies checkpoints and JSON reports to the local artifact store.

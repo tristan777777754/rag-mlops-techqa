@@ -19,14 +19,23 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--checkpoint", type=Path, help="Local TRAIN-001 checkpoint")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
 
     config = yaml.safe_load(Path("configs/dense.yaml").read_text(encoding="utf-8"))
     dimension = config["embedding_dim"]
+    model_id = config["model_id"]
+    model_revision = config["revision"]
+    if args.checkpoint is not None:
+        checkpoint = args.checkpoint.resolve()
+        model_id = str(checkpoint)
+        model_revision = sha256(checkpoint / "model.safetensors")
     model = SentenceTransformer(
-        config["model_id"], revision=config["revision"], device="cpu"
+        model_id,
+        revision=config["revision"] if args.checkpoint is None else None,
+        device="cpu",
     )
     if model.max_seq_length != config["max_seq_length"]:
         raise ValueError("Model max sequence length differs from config")
@@ -81,8 +90,8 @@ def main() -> None:
     manifest = {
         "schema_version": 1,
         "index_version": embedding_sha256,
-        "model_id": config["model_id"],
-        "model_revision": config["revision"],
+        "model_id": model_id,
+        "model_revision": model_revision,
         "embedding_dim": config["embedding_dim"],
         "max_seq_length": config["max_seq_length"],
         "normalized_embeddings": True,
@@ -93,6 +102,8 @@ def main() -> None:
         "corpus_chunk_count": parquet.metadata.num_rows,
         "requested_limit": args.limit,
     }
+    if args.checkpoint is not None:
+        manifest["local_checkpoint"] = True
     manifest_path = args.output.with_suffix(".manifest.json")
 
     with manifest_path.open("x", encoding="utf-8") as stream:

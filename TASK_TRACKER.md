@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-04
+> 更新日期：2026-12-05
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：審查 Gate B，再決定是否啟動 TRAIN-001**。
+> **下一步：執行 TRAIN-001 的 MiniLM CPU smoke test**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | 無 |
-| Status | `RET-003 DONE`；Gate B `PENDING` |
+| Active task | TRAIN-001 |
+| Status | Gate B `PASS`；`TRAIN-001 IN_PROGRESS` |
 | Completed | `10 / 19`（以表格任務 ID 為準） |
-| Current blocker | Gate B 待審查；595 筆已知正向文件的覆蓋限制繼續適用 |
+| Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
 | Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
-| Next task after active | Gate B 審查；通過後進入 `TRAIN-001` |
-| Last session summary | 確認三組 baseline 的 validation 輸入與標註一致，補齊比較報告與 10 個案例連結 |
+| Next task after active | 完成 TRAIN-001 驗收後進入 `EVAL-002` |
+| Last session summary | 確認 Gate B 證據，準備 80 筆 train 配對供 CPU 試跑 |
 
 ## 任務清單
 
@@ -43,7 +43,7 @@
 
 ### Week 5–6：訓練與實驗管理
 
-- [ ] **TRAIN-001** — Embedding fine-tuning + smoke run；證據：training run、config、checkpoint、val 指標。
+- [ ] **TRAIN-001**（`IN_PROGRESS`）— Embedding fine-tuning + smoke run；證據：training run、config、checkpoint、val 指標。
 - [ ] **EVAL-002** — 相同 eval set 的 candidate report；證據：base vs fine-tuned 比較、品質/延遲 tradeoff。
 - [ ] **OPS-001** — MLflow tracking、candidate registry、gate；證據：run ids、pass/fail gate demo。
 
@@ -64,10 +64,16 @@
 | Gate | 必須回答的問題 | Decision | Evidence |
 |---|---|---|---|
 | A — data labels | contexts 能作為 relevant evidence 嗎？weak/gold 分得清楚嗎？ | `NO_GO_SOURCE_AS_GOLD` | `reports/relevance_review.csv`、`reports/relevance_review_summary.md`：1 筆明顯不切題、3 筆不確定、2 筆空答案及 34 筆 AI 初審；不能把 NVIDIA contexts 直接當 gold。`DATA-003` 另從原始 TechQA 人工標註核對並匯出 595 筆已知正向文件 qrels，來源與限制見 `reports/data003_labels.md`。 |
-| B — evaluation | 無 leakage，baseline 在 fixed corpus + val qrels 上可重跑嗎？ | `PENDING` | [三組 validation baseline 比較](reports/baseline_results.md) |
+| B — evaluation | 無 leakage，baseline 在 fixed corpus + val qrels 上可重跑嗎？ | `PASS` | [實驗規約](docs/EXPERIMENT_PROTOCOL.md)、[三組 validation baseline 比較](reports/baseline_results.md)、WSL pytest 34 passed；沿用 DATA-003 已知正向文件的覆蓋限制。 |
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-05 — Gate B 通過，TRAIN-001 開始
+
+- **Evidence:** [實驗規約](docs/EXPERIMENT_PROTOCOL.md)、[baseline 比較](reports/baseline_results.md)。三組 baseline 的四項輸入雜湊及 89 題計分標註一致。
+- **Validation:** 使用者在 WSL 執行 `uv run --locked pytest -q`，結果為 34 passed in 12.29s。切分稽核確認同一 group 沒有跨 split。417 組 train 文件正向配對中，284 組有單一 chunk 完整涵蓋答案，以 seed 42 抽樣 80 組。
+- **Next:** 使用 CPU 跑 MiniLM smoke test，記錄設定、loss 和 checkpoint。
 
 ### 2026-12-04 — RET-003 Hybrid baseline 驗收完成
 

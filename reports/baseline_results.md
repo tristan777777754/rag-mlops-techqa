@@ -14,4 +14,4 @@ Hybrid 使用 RRF（`k=60`），BM25 和 Dense 各提供最多 10 份不同文�
 
 [BM25 報告](baselines/bm25_val.json) · [Dense 報告及索引 manifest](baselines/dense_val.json) · [Hybrid 報告及索引 manifest](baselines/hybrid_val.json)
 
-在 WSL 專案根目錄使用 [README 的向量建置步驟](../README.md#ret-002-dense-驗證集基準)，沿用同一份 embeddings Parquet 及其 manifest，將 Dense 評估指令的 `--retriever dense` 改為 `--retriever hybrid`，並指定新的 `--output` 路徑。Hybrid JSON 記錄固定資料集和模型 revision、split seed、輸入雜湊、索引 manifest 及執行當時的 Git 狀態。Gate B 待審查。
+在 WSL 專案根目錄使用 [README 的向量建置步驟](../README.md#ret-002-dense-驗證集基準)，沿用同一份 embeddings Parquet 及其 manifest，將 Dense 評估指令的 `--retriever dense` 改為 `--retriever hybrid`，並指定新的 `--output` 路徑。Hybrid JSON 記錄固定資料集和模型 revision、split seed、輸入雜湊、索引 manifest 及執行當時的 Git 狀態。Gate B 審查結果見 [進度表](../TASK_TRACKER.md#gate-journal在推進下一階段前填寫)。

@@ -114,3 +114,20 @@ PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
 ```
 
 `dense` 依賴群組提供 Sentence Transformers、CPU PyTorch 和 NumPy。向量與 ID 存於 Parquet，旁邊的 manifest 記錄模型 revision、chunker 版本及輸入和輸出雜湊。查詢和 chunks 使用同一模型編碼，依 cosine similarity 取前十份不同文件。評估沿用 BM25 的 validation 題目及 qrels；已知相關標註的覆蓋限制仍適用。
+
+## TRAIN-001 CPU smoke test
+
+Run from the repository root in WSL. Supply the train-only Parquet and
+keep its sampling metadata in the same directory as `metadata.json`.
+Choose a new output directory for each run.
+
+```bash
+uv run --locked --group dense python scripts/train_embedding_smoke.py \
+  --pairs /tmp/techqa-train001-0tjwqc5t/train_pairs.parquet \
+  --output /tmp/techqa-minilm-smoke-01
+```
+
+The script loads the baseline revision from `configs/dense.yaml`, runs one
+epoch on CPU, and saves a reload-checked checkpoint and `smoke_run.json`.
+This smoke test checks training and model serialization. Retrieval evaluation
+requires encoding the corpus with the saved checkpoint.

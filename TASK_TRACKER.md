@@ -2,7 +2,7 @@
 
 > 更新日期：2026-12-08
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：將 EVAL-002 的量測流程收進可重跑的候選評估 CLI**。
+> **下一步：將品質與不可回答題診斷接入 EVAL-002 的候選評估 CLI**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,7 +10,7 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | `EVAL-002` |
-| Status | `IN_PROGRESS`，候選報告已整理，CLI 待補 |
+| Status | `IN_PROGRESS`，候選報告與延遲 CLI 已驗證，品質及不可回答題診斷待整合 |
 | Completed | `11 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
@@ -44,7 +44,7 @@
 ### Week 5–6：訓練與實驗管理
 
 - [x] **TRAIN-001**（`DONE`）— CPU embedding fine-tuning、checkpoint 重載、全量 validation、兩筆 MLflow runs；證據見下方驗收紀錄。
-- [ ] **EVAL-002**（`IN_PROGRESS`）— [候選評估報告](reports/eval_002_candidate.md) 已整理，候選評估 CLI 待補。
+- [ ] **EVAL-002**（`IN_PROGRESS`）— [候選評估報告](reports/eval_002_candidate.md) 已整理，延遲 CLI 已驗證，品質及不可回答題診斷待整合。
 - [ ] **OPS-001** — MLflow tracking、candidate registry、gate；證據：run ids、pass/fail gate demo。
 
 ### Week 7–8：部署與控制
@@ -71,6 +71,7 @@
 
 ### 2026-12-08 — EVAL-002 候選報告
 
+- 依 README 指令在 WSL 實跑 `scripts/evaluate_candidate.py`。三組各跑 136 題，索引版本皆與報告一致。原版、80 組及 284 組的 p50／p95 分別為 124.50／143.73、125.91／148.82、125.32／148.05 ms。
 - 使用者在 WSL 重建原版索引並核對原始雜湊，完成三組各 136 題的延遲量測及 45／91 題的 Top-1 相似度診斷。原版 p50／p95 為 127.29／145.53 ms，兩個候選品質都低於原版。
 - 已整理[候選報告](reports/eval_002_candidate.md)。本次依使用者貼出的 WSL 輸出記錄，文件整理未重跑 Python 測試。
 

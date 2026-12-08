@@ -125,6 +125,19 @@ PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
 
 `dense` 依賴群組提供 Sentence Transformers、CPU PyTorch 和 NumPy。向量與 ID 存於 Parquet，旁邊的 manifest 記錄模型 revision、chunker 版本及輸入和輸出雜湊。查詢和 chunks 使用同一模型編碼，依 cosine similarity 取前十份不同文件。評估沿用 BM25 的 validation 題目及 qrels；已知相關標註的覆蓋限制仍適用。
 
+## EVAL-002 Dense 驗證集延遲
+
+從 WSL 的 repo 根目錄執行。將原版路徑指向已完成的重建目錄，再傳入兩個微調索引的路徑：
+
+```bash
+PYTHONPATH=src uv run --locked --group dense python scripts/evaluate_candidate.py \
+  --base "$HOME/techqa-runs/ret-002-base/embeddings.parquet" \
+  --candidate-80 "$HOME/techqa-runs/minilm-smoke-02/embeddings.parquet" \
+  --candidate-284 "$HOME/techqa-runs/minilm-284/embeddings.parquet"
+```
+
+程式先核對凍結的 validation 題目及索引檔雜湊。每組索引在 CPU 預熱三次後，依題目 ID 順序計時到取回五份不同文件，輸出題數、p50、p95 和索引版本。品質與不可回答題診斷見[候選評估報告](reports/eval_002_candidate.md)。
+
 ## TRAIN-001 CPU smoke test
 
 Run from the repository root in WSL. The pair builder selects 80 of the 284 eligible train pairs using seed 42. The trainer reads the train-only Parquet and

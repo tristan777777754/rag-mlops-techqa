@@ -32,4 +32,4 @@
 | 微調 80 組 | `minilm-smoke-02` | `60b942121123e04286c1dcf25d09ea55085c52b186b1d38923ad0d6d803c9160` | `4ef56701d3b54dc7abca0eb6d35cfa83` |
 | 微調 284 組 | `minilm-284` | `ea438cabfbf5eb25af66edf616a4bd63065172a9ec6526159858e498e7590f4e` | `3bb525e6ff5f413db93a5b2d20061d0d` |
 
-原版重建索引的 manifest 與 RET-002 記錄的模型 revision、chunks 和向量檔 SHA-256 一致。依 [README](../README.md#ret-002-dense-驗證集基準) 的 `run_baseline.py` 指令，將 `out_dir` 分別指向表中目錄，可驗證索引並重跑品質評估。延遲和 Top-1 診斷由使用者在 WSL 執行，獨立候選評估 CLI 待補。本次整理未重跑 Python 測試。
+原版重建索引的 manifest 與 RET-002 記錄的模型 revision、chunks 和向量檔 SHA-256 一致。依 [RET-002 指令](../README.md#ret-002-dense-驗證集基準) 將 `out_dir` 分別指向表中目錄，可驗證索引並重跑品質評估。依 [EVAL-002 指令](../README.md#eval-002-dense-驗證集延遲) 可重跑延遲。表中的 Top-1 診斷來自使用者在 WSL 執行的分組檢查，整合到候選評估 CLI 仍待完成。

@@ -38,6 +38,13 @@ def top_unique_documents(hits, limit):
     return top_hits
 
 
+def score_ranking(ranked_docs: list[str], relevant: set[str]) -> dict[str, float]:
+    metrics = {f"Recall@{k}": recall_at_k(ranked_docs, relevant, k) for k in CUTOFFS}
+    metrics["MRR@10"] = reciprocal_rank_at_k(ranked_docs, relevant, 10)
+    metrics["nDCG@10"] = ndcg_at_k(ranked_docs, relevant, 10)
+    return metrics
+
+
 def fuse_rrf(bm25_hits, dense_hits, limit):
     scores = {}
     for ranking in (bm25_hits, dense_hits):
@@ -199,11 +206,7 @@ def main() -> None:
 
 
         relevant = relevant_by_query[row.query_id]
-        metrics = {
-            f"Recall@{k}": recall_at_k(ranked_docs, relevant, k) for k in CUTOFFS
-        }
-        metrics["MRR@10"] = reciprocal_rank_at_k(ranked_docs, relevant, 10)
-        metrics["nDCG@10"] = ndcg_at_k(ranked_docs, relevant, 10)
+        metrics = score_ranking(ranked_docs, relevant)
         rankings.append(
             {
                 "query_id": row.query_id,

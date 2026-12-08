@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-07
+> 更新日期：2026-12-08
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：開始 EVAL-002，整理候選與原版的品質及延遲比較**。
+> **下一步：將 EVAL-002 的量測流程收進可重跑的候選評估 CLI**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | 無 |
-| Status | Gate B `PASS`；`TRAIN-001 DONE` |
+| Active task | `EVAL-002` |
+| Status | `IN_PROGRESS`，候選報告已整理，CLI 待補 |
 | Completed | `11 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
 | Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
-| Next task after active | `EVAL-002` |
-| Last session summary | 兩筆 MLflow run 已驗證；兩個微調候選的 validation 指標均低於 RET-002 |
+| Next task after active | `OPS-001` |
+| Last session summary | 原版索引重建雜湊一致；完成三組延遲和不可回答題診斷，保留原版 Dense 基準 |
 
 ## 任務清單
 
@@ -44,7 +44,7 @@
 ### Week 5–6：訓練與實驗管理
 
 - [x] **TRAIN-001**（`DONE`）— CPU embedding fine-tuning、checkpoint 重載、全量 validation、兩筆 MLflow runs；證據見下方驗收紀錄。
-- [ ] **EVAL-002** — 相同 eval set 的 candidate report；證據：base vs fine-tuned 比較、品質/延遲 tradeoff。
+- [ ] **EVAL-002**（`IN_PROGRESS`）— [候選評估報告](reports/eval_002_candidate.md) 已整理，候選評估 CLI 待補。
 - [ ] **OPS-001** — MLflow tracking、candidate registry、gate；證據：run ids、pass/fail gate demo。
 
 ### Week 7–8：部署與控制
@@ -68,6 +68,11 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-08 — EVAL-002 候選報告
+
+- 使用者在 WSL 重建原版索引並核對原始雜湊，完成三組各 136 題的延遲量測及 45／91 題的 Top-1 相似度診斷。原版 p50／p95 為 127.29／145.53 ms，兩個候選品質都低於原版。
+- 已整理[候選報告](reports/eval_002_candidate.md)。本次依使用者貼出的 WSL 輸出記錄，文件整理未重跑 Python 測試。
 
 ### 2026-12-07 — TRAIN-001 MLflow 驗收完成
 

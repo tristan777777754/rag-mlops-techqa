@@ -102,12 +102,22 @@ PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 -
 
 ## RET-002 Dense 驗證集基準
 
-在 WSL 的 repo 根目錄執行下列命令。首次執行需要下載 CPU 套件和固定版本的 MiniLM 模型。
+在 WSL 的 repo 根目錄執行。原版索引預設保存在 `~/techqa-runs/ret-002-base/`，請將 `embeddings.parquet` 和 `embeddings.manifest.json` 一起保留。首次建置需要下載 CPU 套件和 `configs/dense.yaml` 指定的固定版 MiniLM 模型。
 
 ```bash
-out_dir="$(mktemp -d /tmp/techqa-dense.XXXXXX)"
-uv run --locked --group dense python scripts/embed_corpus.py \
-  --output "$out_dir/embeddings.parquet"
+out_dir="$HOME/techqa-runs/ret-002-base"
+mkdir -p "$out_dir"
+if [[ ! -e "$out_dir/embeddings.parquet" && ! -e "$out_dir/embeddings.manifest.json" ]]; then
+  uv run --locked --group dense python scripts/embed_corpus.py \
+    --output "$out_dir/embeddings.parquet"
+fi
+```
+
+如果已經用 `base_dir="$(mktemp -d "$HOME/techqa-runs/minilm-base.XXXXXX")"` 開始重建，等建置完成後，在同一個 shell 執行 `out_dir="$base_dir"`，即可直接使用該份索引。日後重跑可將 `out_dir` 設為該目錄的完整路徑。如果目錄只剩其中一個索引檔，或需要用新的模型 revision 或語料重建，請選新目錄保留各版本。
+
+用同一個 `out_dir` 跑 validation。這個指令會驗證完整語料覆蓋、chunks 雜湊與 Parquet 雜湊。報告會記錄實際使用的索引版本，可與同一索引量到的延遲一起引用。
+
+```bash
 PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
   --retriever dense --split val --embeddings "$out_dir/embeddings.parquet" \
   --output "$out_dir/dense_val.json"

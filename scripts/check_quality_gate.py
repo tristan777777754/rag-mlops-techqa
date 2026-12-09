@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -23,11 +24,26 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--candidate-weights", type=Path, required=True)
+    parser.add_argument("--candidate-index-manifest", type=Path, required=True)
     args = parser.parse_args()
 
     config = yaml.safe_load(Path("configs/release.yaml").read_text(encoding="utf-8"))
     baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
     candidate = json.loads(args.candidate.read_text(encoding="utf-8"))
+
+    try:
+        index_manifest = json.loads(args.candidate_index_manifest.read_text(encoding="utf-8"))
+        evaluated_index = candidate["run_manifest"]["dense"]["index_manifest"]
+        expected_hash = index_manifest["model_revision"]
+        if index_manifest != evaluated_index:
+            parser.error("Candidate index manifest differs from the evaluated index")
+        with args.candidate_weights.open("rb") as stream:
+            weights_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(f"Cannot validate candidate model/index pair: {exc}")
+    if weights_sha256 != expected_hash:
+        parser.error("Candidate weights do not match the checkpoint used to build the index")
 
     if baseline["split"] != config["evaluation_split"] or candidate["split"] != baseline["split"]:
         parser.error("Both reports must use the configured evaluation split")

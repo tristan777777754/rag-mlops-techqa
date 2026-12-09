@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "release_id": "ops-001-minilm-284-v1",
+  "retriever_model_uri": "models:/techqa-embed/1",
+  "model_revision": "588913e2f4ffc1c7f61a19ffc71f9ade34ba52456f4cc803e2689fb75f2f1267",
+  "chunker_version": "techqa-minilm-200-32-v1",
+  "corpus_sha256": "a945bbf3816c90c7dfb38b7f2704ada22859804399b7bf9595684e3a78bada9c",
+  "index_version": "ea438cabfbf5eb25af66edf616a4bd63065172a9ec6526159858e498e7590f4e",
+  "index_type": "local_parquet",
+  "collection_name": null,
+  "evaluation_run_id": "3bb525e6ff5f413db93a5b2d20061d0d",
+  "baseline_run_id": "c5adcb1b08b54b718de096e7473c4f63",
+  "evaluation_split": "val",
+  "model_index_check": "PASS",
+  "quality_gate": "FAIL",
+  "approval_status": "not_approved",
+  "created_at": "2026-12-09T05:50:44+00:00"
+}

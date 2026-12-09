@@ -204,3 +204,21 @@ uv run --locked --project "$HOME/techqa-mlflow" mlflow server \
 
 Open http://127.0.0.1:5000 and select **TechQA TRAIN-001**. The import
 copies checkpoints and JSON reports to the local artifact store.
+
+### OPS-001 quality gate
+
+Run from the WSL repository root with the registered model's `model.safetensors`,
+the evaluated index manifest, and the validation reports:
+
+```bash
+PYTHONPATH=src uv run --locked python scripts/check_quality_gate.py \
+  --baseline reports/baselines/dense_val.json \
+  --candidate "$candidate_report" \
+  --candidate-index-manifest "$candidate_index_manifest" \
+  --candidate-weights "$registered_weights"
+```
+
+Set the three shell variables to the corresponding local file paths. The gate
+checks the model and index pairing, evaluation inputs, and the metric thresholds
+in `configs/release.yaml`. Exit `0` means pass, exit `1` means quality regression,
+and exit `2` means the CLI rejected the inputs.

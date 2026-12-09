@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-08
+> 更新日期：2026-12-09
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：OPS-001，驗證 registry 與 release gate**。
+> **下一步：OPS-001，驗證 Registry 模型與評估索引的配對**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | 無 |
-| Status | `EVAL-002 DONE` |
+| Active task | `OPS-001` |
+| Status | `IN_PROGRESS` |
 | Completed | `12 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
 | Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
-| Next task after active | `OPS-001` |
-| Last session summary | 完整 CLI 重跑三組 validation 品質、延遲與不可回答題診斷，保留原版 Dense 基準 |
+| Next task after active | `SERVE-001` / `INDEX-001`（Week 7） |
+| Last session summary | 登錄 `models:/techqa-embed/1`，完成品質 gate 的 PASS 和 FAIL 實測 |
 
 ## 任務清單
 
@@ -45,7 +45,7 @@
 
 - [x] **TRAIN-001**（`DONE`）— CPU embedding fine-tuning、checkpoint 重載、全量 validation、兩筆 MLflow runs；證據見下方驗收紀錄。
 - [x] **EVAL-002**（`DONE`）— [候選評估報告](reports/eval_002_candidate.md) 與 [CLI](scripts/evaluate_candidate.py)。WSL 同一指令重跑三組品質、延遲及不可回答題診斷。
-- [ ] **OPS-001** — MLflow tracking、candidate registry、gate；證據：run ids、pass/fail gate demo。
+- [ ] **OPS-001**（`IN_PROGRESS`）— 已登錄 `models:/techqa-embed/1`，品質 gate 的 PASS 和 FAIL 實測見下方。待核對模型與評估索引的配對，並將檢查接進 gate。
 
 ### Week 7–8：部署與控制
 
@@ -68,6 +68,13 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-09 — OPS-001 Registry 與品質 gate
+
+- 使用者在本機 MLflow 登錄 `models:/techqa-embed/1`，來源為 `minilm-284` 的 run `3bb525e6ff5f413db93a5b2d20061d0d`，模型封裝位於該 run 的 `registry_model/`。本機封裝已重載並產出 `(1, 384)` 向量。Registry 版本尚未設定 alias。
+- 使用者在 WSL 執行 [品質 gate CLI](scripts/check_quality_gate.py)，依 [門檻設定](configs/release.yaml) 比較 RET-002 基準和該 run 的 `dense_val.json`。兩份報告均為 validation，136 題中有 89 題依已知正向文件 qrels 計分。
+- 實際候選 `FAIL`（exit `1`）。Recall@5、MRR@10、nDCG@10 的差值分別為 `-0.0112`、`-0.0203`、`-0.0226`。基準報告對自身 `PASS`（exit `0`），驗證零差值門檻。
+- 待核對 Registry 模型權重與 `embeddings.manifest.json` 的索引建置來源，並將配對檢查接進 gate。以上依使用者提供的 MLflow 畫面和 WSL 輸出記錄。
 
 ### 2026-12-08 — EVAL-002 完整 CLI 驗收
 

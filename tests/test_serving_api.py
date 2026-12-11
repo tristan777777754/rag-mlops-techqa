@@ -94,3 +94,18 @@ def test_missing_index_keeps_service_live(monkeypatch):
             client.post("/v1/search", json={"question": "Example question"}).status_code
             == 503
         )
+
+
+def test_search_returns_empty_results(client, monkeypatch):
+    monkeypatch.setattr(api.app.state.index, "search", lambda question: iter(()))
+
+    response = client.post(
+        "/v1/search",
+        json={"question": "Example question", "top_k": 2},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["results"] == []
+    assert payload["query_id"]
+    assert payload["release_id"]

@@ -2,21 +2,21 @@
 
 > 更新日期：2026-12-11
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **目前任務：Week 7，SERVE-001**。
+> **下一步：Week 8，OPS-002**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | `SERVE-001` |
-| Status | `IN_PROGRESS` |
-| Completed | `14 / 19`（以表格任務 ID 為準） |
+| Active task | 無 |
+| Status | `SERVE-001 DONE` |
+| Completed | `15 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
 | Last verified Git commit | `af9af69` 加 INDEX-001 工作區變更 |
-| Last passing tests | 使用者在 WSL 跑全套 46 passed，格式修正後 API 專項 5 passed |
+| Last passing tests | 使用者在 WSL 執行最終全套回歸，47 passed |
 | Next task after active | `OPS-002`（Week 8） |
-| Last session summary | RET-002 本地 API 通過 Docker Compose 搜尋、readiness 和 OpenAPI 路由驗證 |
+| Last session summary | RET-002 本地搜尋 API 通過容器、readiness、OpenAPI 與空結果驗收。拒答留待 `/v1/answer` |
 
 ## 任務清單
 
@@ -50,7 +50,7 @@
 ### Week 7–8：部署與控制
 
 - [x] **INDEX-001**（`DONE`）— RET-002 本地 Parquet [套件 manifest](reports/index_001/bundle.json)、[共用載入器](src/techqa_rag/release/bundle.py)、[相容性測試](tests/test_index_bundle.py)及下方 CPU 驗收紀錄。
-- [ ] **SERVE-001**（`IN_PROGRESS`）— FastAPI `/v1/search`、health 與 Docker Compose 已驗證。證據見 [API 文件](docs/API.md)及下方紀錄。
+- [x] **SERVE-001**（`DONE`）— 本版搜尋 API 範圍已驗收，包含 FastAPI `/v1/search`、health、空結果與 Docker Compose。證據見 [API 文件](docs/API.md)及下方紀錄。
 - [ ] **OPS-002** — CPU CI、stage/promote/rollback；證據：CI logs、rollback demo、bad release blocked。
 
 ### Week 9–10：監控、回饋與展示
@@ -74,7 +74,9 @@
 - 使用者在 WSL 執行 `uv run --locked --group dense pytest -q`，46 項通過。修正匯入與格式後，Ruff lint 和 API 變更檔格式檢查通過，`uv run --locked --group dense pytest -q tests/test_serving_api.py` 為 5 項通過。鎖檔檢查通過。
 - 使用者以 Docker Compose 在 `127.0.0.1:8001` 驗證 `GET /health/ready` 和 `POST /v1/search`，兩者皆回 HTTP 200。搜尋回傳兩筆含片段文字和來源檔名的結果，首筆 chunk ID 與 INDEX-001 smoke test 一致，分數為 `0.6019010544`。
 - 使用者從 `/openapi.json` 確認 `GET /health/live`、`GET /health/ready`、`POST /v1/search` 均已登錄。容器啟動與重跑指令見 [API 文件](docs/API.md)。
-- 本次驗收涵蓋本地搜尋與服務狀態。無結果及不可回答案例仍待驗收。
+- 使用者回報[空結果測試](tests/test_serving_api.py#L99)通過。測試以替代索引回傳零筆命中，確認 `POST /v1/search` 回 HTTP 200 和 `results: []`。
+- 本版交付搜尋 API。不可回答問題的拒答行為留待 `/v1/answer` 實作時驗收。
+- 使用者執行最終回歸 `uv run --locked --group dense pytest -q`，47 項通過。Ruff lint、兩個 API 變更檔的格式檢查及 `uv lock --check` 均通過。搜尋 API 範圍標記為完成。
 
 ### 2026-12-11 — INDEX-001 本地檢索套件
 

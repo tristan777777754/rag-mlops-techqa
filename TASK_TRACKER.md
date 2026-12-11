@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-09
+> 更新日期：2026-12-11
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：Week 7，SERVE-001 / INDEX-001**。
+> **目前任務：Week 7，SERVE-001**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | 無 |
-| Status | `OPS-001 DONE` |
-| Completed | `13 / 19`（以表格任務 ID 為準） |
+| Active task | `SERVE-001` |
+| Status | `IN_PROGRESS` |
+| Completed | `14 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `0b3bd59`；Hybrid 報告記錄工作區改動及程式檔雜湊 |
-| Last passing tests | WSL `uv run --locked pytest -q`：34 passed |
-| Next task after active | `SERVE-001` / `INDEX-001`（Week 7） |
-| Last session summary | 驗收三筆 MLflow baseline、Registry 權重、索引及未核准的 release manifest |
+| Last verified Git commit | `af9af69` 加 INDEX-001 工作區變更 |
+| Last passing tests | 使用者在 WSL 跑全套 46 passed，格式修正後 API 專項 5 passed |
+| Next task after active | `OPS-002`（Week 8） |
+| Last session summary | RET-002 本地 API 通過 Docker Compose 搜尋、readiness 和 OpenAPI 路由驗證 |
 
 ## 任務清單
 
@@ -49,8 +49,8 @@
 
 ### Week 7–8：部署與控制
 
-- [ ] **INDEX-001** — model + vector index + chunker bundle 管理；證據：manifest/compatibility tests。
-- [ ] **SERVE-001** — FastAPI `/v1/search` + health + Docker；證據：curl、OpenAPI、integration tests。
+- [x] **INDEX-001**（`DONE`）— RET-002 本地 Parquet [套件 manifest](reports/index_001/bundle.json)、[共用載入器](src/techqa_rag/release/bundle.py)、[相容性測試](tests/test_index_bundle.py)及下方 CPU 驗收紀錄。
+- [ ] **SERVE-001**（`IN_PROGRESS`）— FastAPI `/v1/search`、health 與 Docker Compose 已驗證。證據見 [API 文件](docs/API.md)及下方紀錄。
 - [ ] **OPS-002** — CPU CI、stage/promote/rollback；證據：CI logs、rollback demo、bad release blocked。
 
 ### Week 9–10：監控、回饋與展示
@@ -68,6 +68,20 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-11 — SERVE-001 本地搜尋 API 驗收
+
+- 使用者在 WSL 執行 `uv run --locked --group dense pytest -q`，46 項通過。修正匯入與格式後，Ruff lint 和 API 變更檔格式檢查通過，`uv run --locked --group dense pytest -q tests/test_serving_api.py` 為 5 項通過。鎖檔檢查通過。
+- 使用者以 Docker Compose 在 `127.0.0.1:8001` 驗證 `GET /health/ready` 和 `POST /v1/search`，兩者皆回 HTTP 200。搜尋回傳兩筆含片段文字和來源檔名的結果，首筆 chunk ID 與 INDEX-001 smoke test 一致，分數為 `0.6019010544`。
+- 使用者從 `/openapi.json` 確認 `GET /health/live`、`GET /health/ready`、`POST /v1/search` 均已登錄。容器啟動與重跑指令見 [API 文件](docs/API.md)。
+- 本次驗收涵蓋本地搜尋與服務狀態。無結果及不可回答案例仍待驗收。
+
+### 2026-12-11 — INDEX-001 本地檢索套件
+
+- **產物與來源**：[bundle.json](reports/index_001/bundle.json) 的 SHA-256 為 `1cd4293e3df6cea45e41e0ece645afc542841134f8fc2b7bca73483fc409e456`。WSL 索引副本 `~/techqa-runs/minilm-base.WP7SOB/embeddings.parquet` 及其 manifest 的 SHA-256 均與 [RET-002 validation 報告](reports/baselines/dense_val.json)一致。套件記錄固定模型與資料集 revision、語料與切分雜湊、seed 42。
+- **CPU 測試**：WSL `uv run --locked --offline --group dense pytest -q` 為 41 passed，其中 7 個案例驗證套件載入、檢索及拒絕不相容產物。`uv run --locked --offline ruff check .`、變更檔的 Ruff 格式檢查及 `uv lock --check --offline` 通過。全 repo 格式檢查另外指出三個既有檔案有格式差異：`scripts/check_quality_gate.py`、`scripts/run_baseline.py`、`src/techqa_rag/evaluation/gates.py`。
+- **本地 smoke test**：先用 [CLI](scripts/verify_index_bundle.py) 的 `--build` 產生 manifest，再執行 `PYTHONPATH=src HF_HUB_OFFLINE=1 uv run --locked --offline --group dense python -m scripts.verify_index_bundle --manifest reports/index_001/bundle.json --embeddings ~/techqa-runs/minilm-base.WP7SOB/embeddings.parquet --query "How do I configure a storage pool?"`。CPU 載入 195,348 筆 384 維向量，首筆 `chunk_id` 為 `88e51d60eec4f6e29daefcb046fd314a01f5c6ad937c4efa76e2ca128d642c8a`，分數 `0.6019010544`，程式確認 chunk 與文件能唯一對應。
+- **範圍**：單筆自訂問題做功能驗證，未執行 frozen test 或計算新的評估指標。Gate C 仍為 `PENDING`。下一步為 SERVE-001，將共用載入驗證接到服務啟動與 readiness。
 
 ### 2026-12-09 — OPS-001 Registry 與品質 gate
 

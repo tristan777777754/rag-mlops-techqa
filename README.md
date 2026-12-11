@@ -100,6 +100,20 @@ PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 -
 
 預設寫入 [BM25 報告](reports/baselines/bm25_val.json)。用 `--output` 指定其他路徑可保留既有報告。索引在記憶體中建立，並共用於全部評分題目。報告包含每題前十份不同文件、平均分數、資料與程式雜湊，以及評分分母。136 道驗證題中有 89 道具已知正向文件的可回答題納入評分。另有 45 道標為不可回答及 2 道缺少正向標註。報告僅衡量已知相關文件的檢索表現。
 
+## INDEX-001 本地檢索套件
+
+[`reports/index_001/bundle.json`](reports/index_001/bundle.json) 記錄 RET-002 的固定 MiniLM revision、向量索引、切塊語料和切分來源。備妥同目錄下的 `embeddings.parquet` 與 `embeddings.manifest.json`、repo 內的 `data/processed/chunks.parquet`，以及 WSL Hugging Face 快取中的固定版 MiniLM 模型。在 WSL 的 repo 根目錄執行下列指令，把 `index_path` 設成實際向量檔路徑。
+
+```bash
+index_path="$HOME/techqa-runs/ret-002-base/embeddings.parquet"
+PYTHONPATH=src HF_HUB_OFFLINE=1 uv run --locked --offline --group dense \
+  python -m scripts.verify_index_bundle --manifest reports/index_001/bundle.json \
+  --embeddings "$index_path" --query "How do I configure a storage pool?"
+uv run --locked --offline --group dense pytest -q tests/test_index_bundle.py
+```
+
+Smoke test 在 CPU 上執行，並核對首筆結果能對應到語料中的唯一 chunk 和文件。要從同一組產物重建 manifest，可用 `--build` 取代 `--query`，並以 `--manifest` 指定新的輸出檔。程式會拒絕覆寫既有 manifest。目前驗證範圍為固定 revision 的預訓練模型及完整本地 Parquet 索引。服務可呼叫 `techqa_rag.release.bundle.load_bundle`，以可信來源提供的 manifest 和明確的本地路徑載入。
+
 ## RET-002 Dense 驗證集基準
 
 在 WSL 的 repo 根目錄執行。原版索引預設保存在 `~/techqa-runs/ret-002-base/`，請將 `embeddings.parquet` 和 `embeddings.manifest.json` 一起保留。首次建置需要下載 CPU 套件和 `configs/dense.yaml` 指定的固定版 MiniLM 模型。

@@ -11,7 +11,9 @@ from techqa_rag.retrieval.bm25 import SearchHit
 
 
 class DenseIndex:
-    def __init__(self, embeddings_path: Path) -> None:
+    def __init__(
+        self, embeddings_path: Path, *, local_files_only: bool = False
+    ) -> None:
         manifest_path = embeddings_path.with_suffix(".manifest.json")
         self.manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.dimension = self.manifest["embedding_dim"]
@@ -41,7 +43,9 @@ class DenseIndex:
                 if file_digest(weights, "sha256").hexdigest() != revision:
                     raise ValueError("Checkpoint weights differ from index manifest")
             revision = None
-        self.model = SentenceTransformer(model_id, revision=revision, device="cpu")
+        self.model = SentenceTransformer(
+            model_id, revision=revision, device="cpu", local_files_only=local_files_only
+        )
         if self.model.max_seq_length != self.manifest["max_seq_length"]:
             raise ValueError("Model max sequence length differs from manifest")
 

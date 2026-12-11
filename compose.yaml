@@ -1,0 +1,12 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        UV_VERSION: ${UV_VERSION:?Set UV_VERSION}
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./data/processed:/app/data/processed:ro
+      - ${TECHQA_INDEX_DIR:?Set TECHQA_INDEX_DIR}:/index:ro
+      - ${TECHQA_HF_HUB_CACHE:?Set TECHQA_HF_HUB_CACHE}:/root/.cache/huggingface/hub:ro

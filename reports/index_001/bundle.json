@@ -1,0 +1,19 @@
+{
+  "chunker_version": "techqa-minilm-200-32-v1",
+  "chunks_sha256": "a945bbf3816c90c7dfb38b7f2704ada22859804399b7bf9595684e3a78bada9c",
+  "dataset_id": "nvidia/TechQA-RAG-Eval",
+  "dataset_revision": "0b5bbc84b7f07d6d09d063130e90b716d8d4a32a",
+  "embedding_dim": 384,
+  "index_manifest_sha256": "a0311837ef0600b6993a7b62bfdb76cf1e5d5f5dd221a7b4c76d6dc259517148",
+  "index_type": "local_parquet",
+  "index_version": "08b206e3bd7f93de6397b1ecee7b077a97e7ca161df8e2cac00c55d7b8041d79",
+  "indexed_chunk_count": 195348,
+  "max_seq_length": 256,
+  "model_id": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+  "normalized_embeddings": true,
+  "raw_snapshot_sha256": "8352caf7d64fab764e93125190d271761435bfd5ff7759413cafacf7440ccc94",
+  "schema_version": 1,
+  "split_manifest_sha256": "74b87dc927c77cc7af1c454a16a5211fe37e850058e35a3a51a293b42c9a4ed5",
+  "split_seed": 42
+}

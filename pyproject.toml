@@ -4,11 +4,13 @@ version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "datasets",
+    "fastapi>=0.167.0",
     "huggingface-hub",
     "pandas",
     "pyarrow",
     "pyyaml",
     "tokenizers>=0.23.3",
+    "uvicorn>=0.56.0",
 ]
 
 [dependency-groups]
@@ -19,6 +21,7 @@ dense = [
 ]
 dev = [
     "dvc>=3.67.1",
+    "httpx>=0.29.0",
     "pytest",
     "ruff",
 ]

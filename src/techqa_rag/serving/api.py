@@ -1,0 +1,111 @@
+import logging
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from itertools import islice
+from pathlib import Path
+from uuid import uuid4
+
+import pyarrow.parquet as pq
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+from techqa_rag.release.bundle import load_bundle, sha256
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.index = None
+
+    try:
+        app.state.index = load_bundle(
+            Path("reports/index_001/bundle.json"),
+            embeddings=Path(os.environ["TECHQA_EMBEDDINGS"]),
+            chunks=Path("data/processed/chunks.parquet"),
+            raw_snapshot=Path("data/manifests/raw_snapshot.json"),
+            split_manifest=Path("data/manifests/split_manifest.json"),
+            local_files_only=True,
+        )
+    except Exception:
+        logger.exception("Failed to load the RET-002 retrieval bundle")
+
+    yield
+
+
+app = FastAPI(title="TechQA Retrieval API", lifespan=lifespan)
+
+
+@app.get("/health/live")
+def health_live() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def health_ready(request: Request) -> JSONResponse:
+    if request.app.state.index is None:
+        return JSONResponse({"status": "not_ready"}, status_code=503)
+
+    return JSONResponse({"status": "ready"})
+
+
+class SearchRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=20)
+    include_scores: bool = True
+
+    @field_validator("question", mode="before")
+    @classmethod
+    def strip_question(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+@app.post("/v1/search")
+def search(body: SearchRequest, request: Request):
+    index = request.app.state.index
+    if index is None:
+        raise HTTPException(status_code=503, detail="Search index is not ready")
+
+    hits = list(islice(index.search(body.question), body.top_k))
+    results = []
+
+    if hits:
+        chunks = pq.read_table(
+            "data/processed/chunks.parquet",
+            columns=["chunk_id", "doc_id", "text"],
+            filters=[("chunk_id", "in", [hit.chunk_id for hit in hits])],
+        ).to_pylist()
+        documents = pq.read_table(
+            "data/processed/documents.parquet",
+            columns=["doc_id", "source_filename"],
+            filters=[("doc_id", "in", list({hit.doc_id for hit in hits}))],
+        ).to_pylist()
+
+        chunks_by_id = {row["chunk_id"]: row for row in chunks}
+        filenames = {row["doc_id"]: row["source_filename"] for row in documents}
+
+        for hit in hits:
+            chunk = chunks_by_id.get(hit.chunk_id)
+            filename = filenames.get(hit.doc_id)
+            if chunk is None or chunk["doc_id"] != hit.doc_id or filename is None:
+                raise HTTPException(
+                    status_code=503, detail="Source metadata unavailable"
+                )
+
+            result = {
+                "chunk_id": hit.chunk_id,
+                "doc_id": hit.doc_id,
+                "text": chunk["text"],
+                "source_filename": filename,
+            }
+            if body.include_scores:
+                result["score"] = hit.score
+            results.append(result)
+
+    return {
+        "query_id": str(uuid4()),
+        "release_id": sha256(Path("reports/index_001/bundle.json")),
+        "results": results,
+    }

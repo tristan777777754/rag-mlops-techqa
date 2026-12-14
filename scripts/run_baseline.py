@@ -65,7 +65,9 @@ def git(*args: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--retriever", choices=["bm25", "dense", "hybrid"], default="bm25")
+    parser.add_argument(
+        "--retriever", choices=["bm25", "dense", "hybrid"], default="bm25"
+    )
     parser.add_argument("--embeddings", type=Path)
     parser.add_argument("--split", choices=["val"], default="val")
     parser.add_argument("--output", type=Path)
@@ -203,7 +205,6 @@ def main() -> None:
             ]
 
         ranked_docs = [doc["doc_id"] for doc in top_documents]
-
 
         relevant = relevant_by_query[row.query_id]
         metrics = score_ranking(ranked_docs, relevant)

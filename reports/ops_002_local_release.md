@@ -4,7 +4,7 @@
 
 | 驗收項目 | 觀察結果 |
 | --- | --- |
-| GitHub CPU CI | [Run 49234128597](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49234128597) 在 commit `3d9867d` 通過，46 passed、1 skipped。此 run 驗證 CPU workflow 的首次綠燈。後續程式變更在本機測試。 |
+| GitHub CPU CI | [Run 49234128597](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49234128597) 在 commit `3d9867d` 通過，46 passed、1 skipped。此 run 驗證 CPU workflow 的首次綠燈。[最終實作 commit `35df409`](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49241252654) 亦通過 Ruff lint、格式檢查及 pytest，60 passed、1 skipped。 |
 | 本機完整測試 | WSL、已安裝 dense 依賴的外部虛擬環境、`HF_HUB_OFFLINE=1`。Ruff lint 和 55 個檔案格式檢查通過，`pytest -q -rs` 為 61 passed。 |
 | 拒絕品質退步 | 合成 fixture 的品質報告設為 `FAIL`。Promotion 回傳錯誤，Active pointer 位元組保持原樣。 |
 | 成功切換 | 合成第一版與第二版使用不同的 Parquet 索引及文件。兩版依序切換後，以各自的 FastAPI lifespan 啟動並查詢，release ID、索引版本和命中文件均隨指標改變。批准與品質紀錄是測試 fixture。 |

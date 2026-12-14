@@ -13,7 +13,7 @@
 | Status | `OPS-002 DONE`（本地發布演練） |
 | Completed | `16 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `3d9867d`（CPU CI 分支） |
+| Last verified Git commit | `35df409`（OPS-002 實作） |
 | Last passing tests | WSL 完整 pytest 61 passed；Ruff lint 和格式通過 |
 | Next task after active | `MON-001`（Week 9） |
 | Last session summary | Active pointer、服務載入、故障阻擋及 rollback 已完成本地驗收。 |
@@ -82,7 +82,7 @@
 - 用實際 INDEX-001 產物建置 staging manifest，核對模型 revision、索引、語料、資料版本和 checksum。不相符的模型 revision 被拒絕。真實索引經 Active pointer 在 CPU 載入，readiness 回 200，固定 smoke 題命中原始 INDEX-001 的文件。
 - Promotion 在 checksum、品質 gate 和人工批准均通過後原子切換 Active pointer，保留上一版。合成整合測試驗證品質 `FAIL` 被擋、向量維度錯誤時 readiness 和搜尋回 503、舊版文件受損時拒絕回滾，以及回滾後恢復原本的 API 版本和查詢結果。
 - 用隔離指標和真實 INDEX-001 產物演練回滾。CLI 驗證及指標切換耗時 1.138 秒，服務隨後重新載入並查到原版文件。此耗時未包含服務重啟或模型載入。
-- WSL 執行 `uv run --locked --no-sync ruff check .`、`uv run --locked --no-sync ruff format --check .` 與 `HF_HUB_OFFLINE=1 uv run --locked --no-sync pytest -q -rs`，lint 通過、55 個檔案格式通過、61 passed。後續程式變更尚未推送至 GitHub。正式發布仍須針對候選取得品質報告和人工批准。下一個任務為 MON-001。[API 操作手冊](docs/API.md#ops-002-本地發布與回滾) · [本地驗收報告](reports/ops_002_local_release.md)
+- WSL 執行 `uv run --locked --no-sync ruff check .`、`uv run --locked --no-sync ruff format --check .` 與 `HF_HUB_OFFLINE=1 uv run --locked --no-sync pytest -q -rs`，lint 通過、55 個檔案格式通過、61 passed。OPS-002 實作已推送至 `codex/ops-002-cpu-ci`，[CPU CI](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49241252654) 為 60 passed、1 skipped。正式發布仍須針對候選取得品質報告和人工批准。下一個任務為 MON-001。[API 操作手冊](docs/API.md#ops-002-本地發布與回滾) · [本地驗收報告](reports/ops_002_local_release.md)
 
 ### 2026-12-11 — SERVE-001 本地搜尋 API 驗收
 

@@ -114,6 +114,51 @@ uv run --locked --offline --group dense pytest -q tests/test_index_bundle.py
 
 Smoke test 在 CPU 上執行，並核對首筆結果能對應到語料中的唯一 chunk 和文件。要從同一組產物重建 manifest，可用 `--build` 取代 `--query`，並以 `--manifest` 指定新的輸出檔。程式會拒絕覆寫既有 manifest。目前驗證範圍為固定 revision 的預訓練模型及完整本地 Parquet 索引。服務可呼叫 `techqa_rag.release.bundle.load_bundle`，以可信來源提供的 manifest 和明確的本地路徑載入。
 
+## OPS-002 Staging release
+
+在 WSL 的 repo 根目錄，用已驗收的 INDEX-001 索引建置 staging manifest。
+下列路徑以任務追蹤表記錄的 WSL 索引副本為例。
+
+```bash
+stage_dir=$(mktemp -d /tmp/techqa-ops002.XXXXXX)
+PYTHONPATH=src uv run --locked --no-sync python -m scripts.build_release_bundle \
+  --release-id ops-002-minilm \
+  --index-bundle reports/index_001/bundle.json \
+  --embeddings "$HOME/techqa-runs/minilm-base.WP7SOB/embeddings.parquet" \
+  --chunks data/processed/chunks.parquet \
+  --documents data/processed/documents.parquet \
+  --raw-snapshot data/manifests/raw_snapshot.json \
+  --split-manifest data/manifests/split_manifest.json \
+  --output "$stage_dir/release.json"
+```
+
+指令使用已安裝的專案環境，重算索引與資料指紋並驗證完整 manifest。
+目前支援固定 revision 的預訓練模型與本地 Parquet 索引。輸出是 staging manifest，
+包含資料與索引版本、artifact 路徑及 checksum。請保留原始 artifacts 供後續 smoke test 使用。
+
+在 promotion 前，可用建包時記錄的 SHA-256 核對 staging manifest：
+
+```bash
+read -r -p "Staging manifest SHA-256: " expected_sha256
+PYTHONPATH=src uv run --locked --no-sync python -m scripts.promote_release \
+  --check-only --manifest "$stage_dir/release.json" \
+  --expected-sha256 "$expected_sha256"
+```
+
+要一併預檢品質與人工批准，加入 `--quality-report path/to/quality.json` 和
+`--approval path/to/approval.json`。品質報告沿用 OPS-001 release manifest 的欄位，
+須為 validation、模型與索引檢查及品質 gate 都為 `PASS`，並與 staging 的
+release、模型、索引、語料和 chunker 相符。批准 JSON 由審查者提供，包含
+`schema_version: 1`、`decision: "approved"`、`approved_by`、
+`release_manifest_sha256` 及 `quality_report_sha256`。兩個 hash 將批准綁定到審查時的檔案。
+預檢驗證紀錄內容和 hash。請將批准紀錄保存在由審查者控制的位置。
+經人工批准後，可將同一條指令的 `--check-only` 換成
+`--activate-pointer /path/to/active.json`，並提供品質與批准檔。指定已存在的父目錄，
+並將 staging manifest 保存在持久位置。切換會原子更新指標並保留上一版；
+重新執行同一版本會保留原本的上一版紀錄。若出現 `active.json.lock` 衝突，
+請先確認是否有另一個切換程序在執行。重新啟動搜尋服務以載入新版。
+本地切換、回滾和故障演練見 [API 操作手冊](docs/API.md#ops-002-本地發布與回滾)。
+
 ## RET-002 Dense 驗證集基準
 
 在 WSL 的 repo 根目錄執行。原版索引預設保存在 `~/techqa-runs/ret-002-base/`，請將 `embeddings.parquet` 和 `embeddings.manifest.json` 一起保留。首次建置需要下載 CPU 套件和 `configs/dense.yaml` 指定的固定版 MiniLM 模型。

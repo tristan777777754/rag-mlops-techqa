@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from techqa_rag.release.bundle import load_bundle, sha256
+from techqa_rag.release.pointer import read_pointer, resolve_release
 
 logger = logging.getLogger(__name__)
 
@@ -21,14 +22,34 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.index = None
 
     try:
-        app.state.index = load_bundle(
-            Path("reports/index_001/bundle.json"),
-            embeddings=Path(os.environ["TECHQA_EMBEDDINGS"]),
-            chunks=Path("data/processed/chunks.parquet"),
-            raw_snapshot=Path("data/manifests/raw_snapshot.json"),
-            split_manifest=Path("data/manifests/split_manifest.json"),
-            local_files_only=True,
+        pointer = os.environ.get("TECHQA_ACTIVE_POINTER")
+        if pointer is not None:
+            entry = read_pointer(Path(pointer))["active"]
+            manifest, artifacts, documents = resolve_release(entry)
+            release_id = entry["release_id"]
+        else:
+            manifest = Path("reports/index_001/bundle.json")
+            artifacts = {
+                "embeddings": Path(os.environ["TECHQA_EMBEDDINGS"]),
+                "chunks": Path("data/processed/chunks.parquet"),
+                "raw_snapshot": Path("data/manifests/raw_snapshot.json"),
+                "split_manifest": Path("data/manifests/split_manifest.json"),
+            }
+            documents = Path("data/processed/documents.parquet")
+            release_id = sha256(manifest)
+        index = load_bundle(manifest, local_files_only=True, **artifacts)
+        app.state.chunks = artifacts["chunks"]
+        app.state.documents = documents
+        app.state.release_id = release_id
+        app.state.versions = (
+            {
+                "model_revision": manifest["model_revision"],
+                "index_version": manifest["index_version"],
+            }
+            if isinstance(manifest, dict)
+            else {}
         )
+        app.state.index = index
     except Exception:
         logger.exception("Failed to load the RET-002 retrieval bundle")
 
@@ -73,12 +94,12 @@ def search(body: SearchRequest, request: Request):
 
     if hits:
         chunks = pq.read_table(
-            "data/processed/chunks.parquet",
+            request.app.state.chunks,
             columns=["chunk_id", "doc_id", "text"],
             filters=[("chunk_id", "in", [hit.chunk_id for hit in hits])],
         ).to_pylist()
         documents = pq.read_table(
-            "data/processed/documents.parquet",
+            request.app.state.documents,
             columns=["doc_id", "source_filename"],
             filters=[("doc_id", "in", list({hit.doc_id for hit in hits}))],
         ).to_pylist()
@@ -106,6 +127,7 @@ def search(body: SearchRequest, request: Request):
 
     return {
         "query_id": str(uuid4()),
-        "release_id": sha256(Path("reports/index_001/bundle.json")),
+        "release_id": request.app.state.release_id,
+        **request.app.state.versions,
         "results": results,
     }

@@ -86,16 +86,14 @@ def build_manifest(
     }
 
 
-def load_bundle(
-    manifest_path: Path,
+def verify_bundle(
+    expected: dict,
     *,
     embeddings: Path,
     chunks: Path,
     raw_snapshot: Path,
     split_manifest: Path,
-    local_files_only: bool = False,
-) -> DenseIndex:
-    expected = json.loads(manifest_path.read_bytes())
+) -> dict:
     if expected.get("schema_version") != 1:
         raise ValueError("Unsupported bundle schema version")
     actual = build_manifest(embeddings, chunks, raw_snapshot, split_manifest)
@@ -106,6 +104,30 @@ def load_bundle(
             if expected.get(k) != actual.get(k)
         )
         raise ValueError(f"Bundle manifest differs from artifacts: {', '.join(fields)}")
+    return actual
+
+
+def load_bundle(
+    manifest_path: Path | dict,
+    *,
+    embeddings: Path,
+    chunks: Path,
+    raw_snapshot: Path,
+    split_manifest: Path,
+    local_files_only: bool = False,
+) -> DenseIndex:
+    expected = (
+        json.loads(manifest_path.read_bytes())
+        if isinstance(manifest_path, Path)
+        else manifest_path
+    )
+    actual = verify_bundle(
+        expected,
+        embeddings=embeddings,
+        chunks=chunks,
+        raw_snapshot=raw_snapshot,
+        split_manifest=split_manifest,
+    )
 
     from techqa_rag.retrieval.dense import DenseIndex
 

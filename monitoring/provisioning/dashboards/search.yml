@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: TechQA
+    type: file
+    options:
+      path: /etc/techqa

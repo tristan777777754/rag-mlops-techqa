@@ -1,0 +1,274 @@
+{
+  "uid": "techqa",
+  "title": "TechQA Search",
+  "schemaVersion": 41,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Search attempts since startup",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(techqa_requests_total)",
+          "refId": "A",
+          "legendFormat": "Search attempts since startup",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "HTTP errors (4xx + 5xx)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(techqa_requests_total{status_class=~\"4xx|5xx\"}[1m])) / sum(rate(techqa_requests_total[1m]))",
+          "refId": "A",
+          "legendFormat": "HTTP errors (4xx + 5xx)",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Empty / successful",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(techqa_empty_total[1m])) / sum(rate(techqa_requests_total{status_class=\"2xx\"}[1m]))",
+          "refId": "A",
+          "legendFormat": "Empty / successful",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Active release (prefix)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "textMode": "name",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "label_replace(techqa_release_info, \"prefix\", \"$1\", \"release_id\", \"(.{1,12}).*\")",
+          "refId": "A",
+          "legendFormat": "{{prefix}}",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "response latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(techqa_response_seconds_bucket[1m])))",
+          "refId": "A",
+          "legendFormat": "P50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(techqa_response_seconds_bucket[1m])))",
+          "refId": "B",
+          "legendFormat": "P95",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "retrieval latency",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(techqa_retrieval_seconds_bucket[1m])))",
+          "refId": "A",
+          "legendFormat": "P50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(techqa_retrieval_seconds_bucket[1m])))",
+          "refId": "B",
+          "legendFormat": "P95",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Search traffic by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "rate(techqa_requests_total[1m])",
+          "refId": "A",
+          "legendFormat": "{{status_class}}",
+          "instant": false,
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Scrape health",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "techqa-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "h": 7,
+        "w": 12
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"techqa\"}",
+          "refId": "A",
+          "legendFormat": "Scrape health",
+          "instant": false,
+          "range": true
+        }
+      ]
+    }
+  ]
+}

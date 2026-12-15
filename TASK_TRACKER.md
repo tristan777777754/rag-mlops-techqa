@@ -1,8 +1,8 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-11
+> 更新日期：2026-12-15
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：Week 8，OPS-002**。
+> **下一步：MON-002（Week 9）**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `SERVE-001 DONE` |
-| Completed | `15 / 19`（以表格任務 ID 為準） |
+| Status | MON-001 DONE（WSL 與 Docker Compose 恢復驗證通過） |
+| Completed | `17 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `af9af69` 加 INDEX-001 工作區變更 |
-| Last passing tests | 使用者在 WSL 執行最終全套回歸，47 passed |
-| Next task after active | `OPS-002`（Week 8） |
-| Last session summary | RET-002 本地搜尋 API 通過容器、readiness、OpenAPI 與空結果驗收。拒答留待 `/v1/answer` |
+| Last verified Git commit | `bbfb7cb` 加 MON-001 工作區變更 |
+| Last passing tests | WSL 完整 pytest 63 passed，Ruff lint 和格式通過 |
+| Next task after active | `MON-002`（Week 9） |
+| Last session summary | Docker 共 91 筆搜尋，85 筆 200、6 筆 422。最後 30 筆均成功，無需回滾。 |
 
 ## 任務清單
 
@@ -51,11 +51,18 @@
 
 - [x] **INDEX-001**（`DONE`）— RET-002 本地 Parquet [套件 manifest](reports/index_001/bundle.json)、[共用載入器](src/techqa_rag/release/bundle.py)、[相容性測試](tests/test_index_bundle.py)及下方 CPU 驗收紀錄。
 - [x] **SERVE-001**（`DONE`）— 本版搜尋 API 範圍已驗收，包含 FastAPI `/v1/search`、health、空結果與 Docker Compose。證據見 [API 文件](docs/API.md)及下方紀錄。
-- [ ] **OPS-002** — CPU CI、stage/promote/rollback；證據：CI logs、rollback demo、bad release blocked。
+- [x] **OPS-002**（`DONE`，本地發布演練）— [CPU CI 通過](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49234128597)，staging、promotion、故障阻擋、API Active 載入與 rollback 證據見 [本地發布驗收](reports/ops_002_local_release.md)。正式發布需另外取得品質報告與人工批准。
+
+  - Staging manifest 建置已在 WSL 使用 INDEX-001 實際產物驗證，輸出 SHA-256 為 `5897c66f4427bc8f8daa5100989d5292806898300330394fb5179105739282e5`。將輸入 manifest 的 `model_revision` 改為不相符的值時，CLI 拒絕且未建立輸出。重跑指令見 [README](README.md#ops-002-staging-release)。
+  - WSL CPU smoke test 使用 INDEX-001 bundle（SHA-256 `1cd4293e3df6cea45e41e0ece645afc542841134f8fc2b7bca73483fc409e456`）載入 195,348 筆 384 維向量。固定問題 `How do I configure a storage pool?` 的首筆 chunk 為 `88e51d60eec4f6e29daefcb046fd314a01f5c6ad937c4efa76e2ca128d642c8a`，對應文件 `dedbe450690edff6e7bd7b1fc2c996ecb7386a5ba06d9e9b6e1694e612e788bc`，分數 `0.6019010544`。CLI 確認唯一對應。此驗收直接使用 INDEX-001 bundle，服務讀 staging release manifest 和 Active pointer 仍待實作。
+
+  - Promotion checksum preflight 已在 WSL 驗證。實際 staging manifest 的 SHA-256 通過，CLI 測試確認正確與錯誤 checksum 都保留原 Active 內容。Ruff lint、52 檔格式通過；pytest 排除選用 dense 載入測試後為 48 passed、1 deselected。
+  - 品質與批准預檢的合成測試涵蓋品質 gate FAIL、缺少批准、索引不符、批准 hash 不符及審查通過。所有案例驗證 Active 內容保持原樣。WSL Ruff lint、52 檔格式通過；pytest 排除選用 dense 載入測試後為 53 passed、1 deselected。
+  - Active pointer 使用同目錄暫存檔原子替換。合成測試驗證有效升版保留上一版、重試保留回滾目標、審查失敗與替換錯誤均保留原指標。WSL Ruff 與格式通過；pytest 為 59 passed、1 deselected（選用 dense 載入）。未執行實際 release 升版。
 
 ### Week 9–10：監控、回饋與展示
 
-- [ ] **MON-001** — Metrics、dashboard、受控負載；證據：Grafana/Prometheus 與實測結果。
+- [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [ ] **MON-002** — Human-reviewed feedback；證據：feedback schema / review workflow。
 - [ ] **CT-001** — candidate retraining、release gate、final demo + docs；證據：end-to-end reproducible demo。
 
@@ -68,6 +75,21 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-15 — MON-001 服務監控、異常注入與恢復驗證
+
+- 在 `bbfb7cb` 基礎上加入 FastAPI 搜尋指標、Prometheus 每 5 秒抓取、Grafana 八個面板及受控負載腳本。沿用 INDEX-001，未變更模型、索引或發布版本。
+- WSL 執行 `HF_HUB_OFFLINE=1 "$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q -rs`，63 passed。Ruff lint、58 個檔案格式、`uv lock --check` 和 Prometheus 設定檢查均通過。
+- Docker Compose 演練先搜尋 1 次，再依序執行正常、異常、恢復三批各 30 筆。Prometheus 與 API 日誌核對共 91 筆，85 筆 HTTP 200、6 筆 422、零 5xx。異常批每第五筆刻意送出無效參數，錯誤率 6/30（20%）。恢復批 30/30 成功，無需回滾。
+- 演練後將 Grafana 比例座標軸固定為 0～100%，版本顯示前 12 碼。修改後的 PromQL 已驗證，重新載入後的版面尚未目視確認。下一項為 MON-002。[操作手冊](docs/MONITORING.md) · [實測報告](reports/mon_001.md)
+
+### 2026-12-14 — OPS-002 CPU CI 與本地發布演練
+
+- GitHub Actions CPU CI 首次通過，commit `3d9867d` 的 Ruff lint、格式檢查及 pytest 均成功，測試結果為 46 passed、1 skipped。跳過的案例需要選用的 dense 依賴。[CI 執行紀錄](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49234128597)
+- 用實際 INDEX-001 產物建置 staging manifest，核對模型 revision、索引、語料、資料版本和 checksum。不相符的模型 revision 被拒絕。真實索引經 Active pointer 在 CPU 載入，readiness 回 200，固定 smoke 題命中原始 INDEX-001 的文件。
+- Promotion 在 checksum、品質 gate 和人工批准均通過後原子切換 Active pointer，保留上一版。合成整合測試驗證品質 `FAIL` 被擋、向量維度錯誤時 readiness 和搜尋回 503、舊版文件受損時拒絕回滾，以及回滾後恢復原本的 API 版本和查詢結果。
+- 用隔離指標和真實 INDEX-001 產物演練回滾。CLI 驗證及指標切換耗時 1.138 秒，服務隨後重新載入並查到原版文件。此耗時未包含服務重啟或模型載入。
+- WSL 執行 `uv run --locked --no-sync ruff check .`、`uv run --locked --no-sync ruff format --check .` 與 `HF_HUB_OFFLINE=1 uv run --locked --no-sync pytest -q -rs`，lint 通過、55 個檔案格式通過、61 passed。OPS-002 實作已推送至 `codex/ops-002-cpu-ci`，[CPU CI](https://github.com/tristan777777754/rag-mlops-techqa/actions/runs/49241252654) 為 60 passed、1 skipped。正式發布仍須針對候選取得品質報告和人工批准。下一個任務為 MON-001。[API 操作手冊](docs/API.md#ops-002-本地發布與回滾) · [本地驗收報告](reports/ops_002_local_release.md)
 
 ### 2026-12-11 — SERVE-001 本地搜尋 API 驗收
 

@@ -33,7 +33,9 @@ def main() -> int:
     candidate = json.loads(args.candidate.read_text(encoding="utf-8"))
 
     try:
-        index_manifest = json.loads(args.candidate_index_manifest.read_text(encoding="utf-8"))
+        index_manifest = json.loads(
+            args.candidate_index_manifest.read_text(encoding="utf-8")
+        )
         evaluated_index = candidate["run_manifest"]["dense"]["index_manifest"]
         expected_hash = index_manifest["model_revision"]
         if index_manifest != evaluated_index:
@@ -43,9 +45,14 @@ def main() -> int:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(f"Cannot validate candidate model/index pair: {exc}")
     if weights_sha256 != expected_hash:
-        parser.error("Candidate weights do not match the checkpoint used to build the index")
+        parser.error(
+            "Candidate weights do not match the checkpoint used to build the index"
+        )
 
-    if baseline["split"] != config["evaluation_split"] or candidate["split"] != baseline["split"]:
+    if (
+        baseline["split"] != config["evaluation_split"]
+        or candidate["split"] != baseline["split"]
+    ):
         parser.error("Both reports must use the configured evaluation split")
     for field in ("counts", "evaluation_policy"):
         if baseline[field] != candidate[field]:

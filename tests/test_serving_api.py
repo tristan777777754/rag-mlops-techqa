@@ -109,3 +109,41 @@ def test_search_returns_empty_results(client, monkeypatch):
     assert payload["results"] == []
     assert payload["query_id"]
     assert payload["release_id"]
+
+
+def test_metrics_scope_and_privacy(client, monkeypatch):
+    monkeypatch.delenv("TECHQA_METRICS", raising=False)
+    assert client.get("/metrics").status_code == 404
+    monkeypatch.setenv("TECHQA_METRICS", "1")
+    client.get("/health/live")
+    client.get("/metrics")
+    body = {"question": "private-probe"}
+    hit = client.post("/v1/search", json=body).json()
+    monkeypatch.setattr(api.app.state.index, "search", lambda question: iter(()))
+    assert client.post("/v1/search", json=body).json()["results"] == []
+    assert client.post("/v1/search", json={}).status_code == 422
+    monkeypatch.setattr(api.app.state, "index", None)
+    assert client.post("/v1/search", json=body).status_code == 503
+    data = client.get("/metrics").text
+    assert 'techqa_requests_total{status_class="2xx"} 2.0' in data
+    assert 'techqa_requests_total{status_class="4xx"} 1.0' in data
+    assert 'techqa_requests_total{status_class="5xx"} 1.0' in data
+    assert "techqa_response_seconds_count 4.0" in data
+    assert "techqa_retrieval_seconds_count 2.0" in data
+    assert "techqa_empty_total 1.0" in data
+    assert hit["release_id"] in data
+    for value in (body["question"], hit["query_id"], "Example text", "example.txt"):
+        assert value not in data
+
+
+def test_uncaught_search_error_counted(client, monkeypatch):
+    def broken(question):
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(api.app.state.index, "search", broken)
+    monkeypatch.setenv("TECHQA_METRICS", "1")
+    with pytest.raises(RuntimeError):
+        client.post("/v1/search", json={"question": "example"})
+    assert (
+        'techqa_requests_total{status_class="5xx"} 1.0' in client.get("/metrics").text
+    )

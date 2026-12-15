@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from techqa_rag.release.bundle import load_bundle, sha256
 from techqa_rag.release.pointer import read_pointer, resolve_release
+from techqa_rag.serving.metrics import SearchMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.index = None
+    app.state.metrics = SearchMetrics()
 
     try:
         pointer = os.environ.get("TECHQA_ACTIVE_POINTER")
@@ -50,6 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             else {}
         )
         app.state.index = index
+        app.state.metrics.release.labels(release_id).set(1)
     except Exception:
         logger.exception("Failed to load the RET-002 retrieval bundle")
 
@@ -57,6 +60,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="TechQA Retrieval API", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def measure_search(request: Request, call_next):
+    if request.method != "POST" or request.url.path != "/v1/search":
+        return await call_next(request)
+    metrics = request.app.state.metrics
+    outcome = "5xx"
+    with metrics.duration.time():
+        try:
+            response = await call_next(request)
+            outcome = f"{response.status_code // 100}xx"
+            if outcome == "2xx" and request.state.empty:
+                metrics.empty.inc()
+            return response
+        finally:
+            metrics.requests.labels(outcome).inc()
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(request: Request):
+    if os.getenv("TECHQA_METRICS") != "1":
+        raise HTTPException(status_code=404)
+    return request.app.state.metrics.render()
 
 
 @app.get("/health/live")
@@ -89,7 +116,9 @@ def search(body: SearchRequest, request: Request):
     if index is None:
         raise HTTPException(status_code=503, detail="Search index is not ready")
 
-    hits = list(islice(index.search(body.question), body.top_k))
+    with request.app.state.metrics.retrieval.time():
+        hits = list(islice(index.search(body.question), body.top_k))
+    request.state.empty = not hits
     results = []
 
     if hits:

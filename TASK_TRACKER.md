@@ -1,8 +1,8 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-14
+> 更新日期：2026-12-15
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：MON-001（Week 9）**。
+> **下一步：MON-002（Week 9）**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | `OPS-002 DONE`（本地發布演練） |
-| Completed | `16 / 19`（以表格任務 ID 為準） |
+| Status | MON-001 DONE（WSL 與 Docker Compose 恢復驗證通過） |
+| Completed | `17 / 19`（以表格任務 ID 為準） |
 | Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `35df409`（OPS-002 實作） |
-| Last passing tests | WSL 完整 pytest 61 passed；Ruff lint 和格式通過 |
-| Next task after active | `MON-001`（Week 9） |
-| Last session summary | Active pointer、服務載入、故障阻擋及 rollback 已完成本地驗收。 |
+| Last verified Git commit | `bbfb7cb` 加 MON-001 工作區變更 |
+| Last passing tests | WSL 完整 pytest 63 passed，Ruff lint 和格式通過 |
+| Next task after active | `MON-002`（Week 9） |
+| Last session summary | Docker 共 91 筆搜尋，85 筆 200、6 筆 422。最後 30 筆均成功，無需回滾。 |
 
 ## 任務清單
 
@@ -62,7 +62,7 @@
 
 ### Week 9–10：監控、回饋與展示
 
-- [ ] **MON-001** — Metrics、dashboard、受控負載；證據：Grafana/Prometheus 與實測結果。
+- [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [ ] **MON-002** — Human-reviewed feedback；證據：feedback schema / review workflow。
 - [ ] **CT-001** — candidate retraining、release gate、final demo + docs；證據：end-to-end reproducible demo。
 
@@ -75,6 +75,13 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-15 — MON-001 服務監控、異常注入與恢復驗證
+
+- 在 `bbfb7cb` 基礎上加入 FastAPI 搜尋指標、Prometheus 每 5 秒抓取、Grafana 八個面板及受控負載腳本。沿用 INDEX-001，未變更模型、索引或發布版本。
+- WSL 執行 `HF_HUB_OFFLINE=1 "$UV_PROJECT_ENVIRONMENT/bin/python" -m pytest -q -rs`，63 passed。Ruff lint、58 個檔案格式、`uv lock --check` 和 Prometheus 設定檢查均通過。
+- Docker Compose 演練先搜尋 1 次，再依序執行正常、異常、恢復三批各 30 筆。Prometheus 與 API 日誌核對共 91 筆，85 筆 HTTP 200、6 筆 422、零 5xx。異常批每第五筆刻意送出無效參數，錯誤率 6/30（20%）。恢復批 30/30 成功，無需回滾。
+- 演練後將 Grafana 比例座標軸固定為 0～100%，版本顯示前 12 碼。修改後的 PromQL 已驗證，重新載入後的版面尚未目視確認。下一項為 MON-002。[操作手冊](docs/MONITORING.md) · [實測報告](reports/mon_001.md)
 
 ### 2026-12-14 — OPS-002 CPU CI 與本地發布演練
 

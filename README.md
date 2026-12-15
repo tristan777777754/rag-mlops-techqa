@@ -1,5 +1,7 @@
 # TechQA RAG MLOps
 
+[MON-001 本機監控操作手冊](docs/MONITORING.md) · [受控負載驗收報告](reports/mon_001.md)
+
 本專案規劃以 NVIDIA `nvidia/TechQA-RAG-Eval` 建立可重現的檢索與模型發布流程。預定先稽核資料與標註，再建立 BM25、向量及混合檢索基線，接著評估 embedding 微調、實驗追蹤與受控發布。
 
 `REPO-001`、`DATA-001` 與 `DATA-003` 已完成。Gate A 不放行將 NVIDIA 來源 contexts 直接當成 gold labels；DATA-003 已對齊[原始 TechQA 人工標註](docs/ADR-001-original-techqa-labels.md)，匯出 595 筆正向文件標註，排除 15 筆有疑慮的可回答題。300 筆不可回答題只保留原始候選文件範圍，沒有當成整個 corpus 的負標籤。結果見 [DATA-003 報告](reports/data003_labels.md)；實際進度見 [TASK_TRACKER.md](TASK_TRACKER.md)，設計與順序見 [PROJECT.md](PROJECT.md) 和 [EXECUTION_GUIDE.md](EXECUTION_GUIDE.md)。

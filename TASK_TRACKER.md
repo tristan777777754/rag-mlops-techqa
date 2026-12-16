@@ -1,8 +1,8 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-15
+> 更新日期：2026-12-16
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：MON-002（Week 9）**。
+> **下一步：CT-001（Week 10）**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | 無 |
-| Status | MON-001 DONE（WSL 與 Docker Compose 恢復驗證通過） |
-| Completed | `17 / 19`（以表格任務 ID 為準） |
-| Current blocker | 無；595 筆已知正向文件的覆蓋限制繼續適用 |
-| Last verified Git commit | `bbfb7cb` 加 MON-001 工作區變更 |
-| Last passing tests | WSL 完整 pytest 63 passed，Ruff lint 和格式通過 |
-| Next task after active | `MON-002`（Week 9） |
-| Last session summary | Docker 共 91 筆搜尋，85 筆 200、6 筆 422。最後 30 筆均成功，無需回滾。 |
+| Status | MON-002 DONE（真人審核與匯出驗證通過） |
+| Completed | `18 / 19`（以表格任務 ID 為準） |
+| Current blocker | 無，候選標註尚未合併或用於訓練 |
+| Last verified Git commit | `32c89a6` 加 MON-002 工作區變更 |
+| Last passing tests | WSL 完整 pytest 67 passed，Ruff lint 和格式通過 |
+| Next task after active | `CT-001`（Week 10） |
+| Last session summary | DEV_Q011 的第二名片段經人工核准，匯出 1 筆候選正例，已核對 SHA256、切分、版本和 SQLite。 |
 
 ## 任務清單
 
@@ -63,7 +63,7 @@
 ### Week 9–10：監控、回饋與展示
 
 - [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
-- [ ] **MON-002** — Human-reviewed feedback；證據：feedback schema / review workflow。
+- [x] **MON-002** — 2026-12-16 [回饋與人工審核流程](docs/FEEDBACK.md) · [真人驗收與匯出證據](reports/mon_002.md)
 - [ ] **CT-001** — candidate retraining、release gate、final demo + docs；證據：end-to-end reproducible demo。
 
 ## Gate Journal（在推進下一階段前填寫）
@@ -75,6 +75,15 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-16 — MON-002 真人審核與匯出
+
+- DEV_Q011 評分 4/5，使用者選取第二名片段。pending 時匯出被阻擋，人工核准後匯出一筆 train 候選正例。以 WSL Python 核對檔名 SHA256、INDEX-001、凍結切分和唯讀 SQLite 紀錄，全部相符。[驗收報告](reports/mon_002.md)
+
+### 2026-12-15 — MON-002 回饋收集與審核流程
+
+- 新增需同意及認證的搜尋紀錄、回饋 API、SQLite、人工審核 CLI 和已核准候選匯出。只開放凍結 train 中符合條件的 388 筆題目。
+- WSL 完整 pytest 67 passed，Ruff lint、63 個檔案格式及鎖檔通過。實際 INDEX-001 搜尋與回饋成功，隔離樣本維持 pending，匯出遭阻擋。核准及匯出只使用合成測試，尚待真人提交與審核。[驗證紀錄](reports/mon_002.md)
 
 ### 2026-12-15 — MON-001 服務監控、異常注入與恢復驗證
 

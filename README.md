@@ -1,5 +1,7 @@
 # TechQA RAG MLOps
 
+[MON-002 回饋提交與人工審核](docs/FEEDBACK.md) · [本機驗證紀錄](reports/mon_002.md)
+
 [MON-001 本機監控操作手冊](docs/MONITORING.md) · [受控負載驗收報告](reports/mon_001.md)
 
 本專案規劃以 NVIDIA `nvidia/TechQA-RAG-Eval` 建立可重現的檢索與模型發布流程。預定先稽核資料與標註，再建立 BM25、向量及混合檢索基線，接著評估 embedding 微調、實驗追蹤與受控發布。

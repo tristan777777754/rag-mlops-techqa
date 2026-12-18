@@ -1,14 +1,76 @@
 # TechQA RAG MLOps
 
-[CT-001 持續訓練操作手冊](docs/CONTINUOUS_TRAINING.md) · [Phase A 本機驗證](reports/ct_001_phase_a.md) · [Phase B 完整驗證與未放行原因](reports/ct_001_phase_b.md)
+以 IBM 技術支援文件為例，這個專案管理 RAG 的**檢索與發布流程**。FastAPI 從 195,348 個片段中找出相關證據，回傳文字、文件來源和版本。服務目前只做檢索，沒有生成式回答。
 
-[MON-002 回饋提交與人工審核](docs/FEEDBACK.md) · [本機驗證紀錄](reports/mon_002.md)
+**一次被擋下的發布**　加入五筆人工審核回饋後，模型在前五名仍命中 52/89 題，但第一名命中從 36 題降到 33 題。兩項排序指標退步，品質檢查阻止候選登錄。現有 API 繼續使用預訓練 MiniLM 與配套索引。[查看完整實驗](reports/ct_001_phase_b.md)
 
-[MON-001 本機監控操作手冊](docs/MONITORING.md) · [受控負載驗收報告](reports/mon_001.md)
+[快速操作與故障排除](docs/RUNBOOK.md) · [五分鐘展示](docs/DEMO.md) · [API](docs/API.md) · [驗證報告](reports/doc_001.md) · [專案進度](TASK_TRACKER.md)
 
-本專案規劃以 NVIDIA `nvidia/TechQA-RAG-Eval` 建立可重現的檢索與模型發布流程。預定先稽核資料與標註，再建立 BM25、向量及混合檢索基線，接著評估 embedding 微調、實驗追蹤與受控發布。
+## 快速開始
 
-`REPO-001`、`DATA-001` 與 `DATA-003` 已完成。Gate A 不放行將 NVIDIA 來源 contexts 直接當成 gold labels；DATA-003 已對齊[原始 TechQA 人工標註](docs/ADR-001-original-techqa-labels.md)，匯出 595 筆正向文件標註，排除 15 筆有疑慮的可回答題。300 筆不可回答題只保留原始候選文件範圍，沒有當成整個 corpus 的負標籤。結果見 [DATA-003 報告](reports/data003_labels.md)；實際進度見 [TASK_TRACKER.md](TASK_TRACKER.md)，設計與順序見 [PROJECT.md](PROJECT.md) 和 [EXECUTION_GUIDE.md](EXECUTION_GUIDE.md)。
+在 WSL Ubuntu 的 Git checkout 根目錄使用 Python 3.14 和 uv。先用合成資料驗證品質門檻和回滾，無須下載語料、GPU 或 Docker。首次安裝依賴需要網路。
+
+```bash
+uv sync --locked
+HF_HUB_OFFLINE=1 uv run --locked --no-sync pytest -q tests/test_continuous.py tests/test_release_lifecycle.py
+```
+
+已有模型與 Parquet 產物時，從 [RUNBOOK](docs/RUNBOOK.md) 啟動實際搜尋。Git 不含完整語料、訓練權重、使用者回饋庫或索引。
+
+## 系統架構
+
+![以實測數據重現搜尋、重訓、驗證與阻擋退步模型的四個步驟](docs/assets/techqa-demo.gif)
+
+```mermaid
+flowchart TD
+    A["NVIDIA TechQA 快照 + IBM 原始人工標註"] --> B["資料稽核、去重、凍結切分"]
+    B --> C["文件切塊與共享語料"]
+    B --> D["Train 配對 + 人工核准回饋"]
+    D --> E["DVC 資料版本 → MiniLM 微調"]
+    E --> F["候選模型 + 重建的完整索引"]
+    C --> F
+    B -->|val| G["同一組題目與標註評估"]
+    F --> G
+    H["BM25 / Dense / Hybrid 基準"] --> G
+    G --> I{"三項指標均未退步？"}
+    I -->|否| J["保留目前版本"]
+    I -->|是| K["MLflow 候選登錄"]
+    G --> L["MLflow 實驗與報告"]
+    K -.-> M["另行驗證相容性與人工批准"]
+    C --> N["INDEX-001 固定模型與索引"]
+    N --> O["FastAPI /v1/search"]
+    O --> P["Prometheus → Grafana"]
+    O -->|另行啟用與同意| Q["SQLite 回饋 → 人工複核"]
+    Q --> D
+```
+
+Docker Compose 載入固定 INDEX-001。另有 [Active pointer 發布與回滾](docs/API.md#ops-002-本地發布與回滾) 路徑。微調 checkpoint 仍需部署相容性工作，候選登錄不會自動更換線上模型。
+
+## 檢索品質
+
+同一份凍結驗證集共 136 題。以有已知正向文件的 89 題計分，排除 45 題不可回答與 2 題缺少正例。以文件首次出現的名次計分，未評估拒答或生成品質。
+
+| 方法 | Recall@5 | MRR@10 | nDCG@10 | 用途 |
+|---|---:|---:|---:|---|
+| BM25 | 0.5393 | 0.4582 | 0.4961 | 關鍵字基準 |
+| MiniLM Dense | 0.5843 | 0.4761 | 0.5129 | INDEX-001 與品質門檻基準 |
+| Hybrid RRF | **0.6292** | **0.5061** | **0.5498** | 離線比較，尚未部署 |
+| MiniLM 微調 V1 | 0.5730 | 0.4558 | 0.4903 | 原始 284 組配對 |
+| MiniLM 微調 V3 | 0.5843 | 0.4511 | 0.4892 | 284 組含五筆替換，未放行 |
+
+[基準比較](reports/baseline_results.md) · [微調與延遲](reports/eval_002_candidate.md) · [訓練流程](docs/CONTINUOUS_TRAINING.md) · [回饋審核](docs/FEEDBACK.md)
+
+## 監控與錯誤處理
+
+![Grafana 顯示兩批搜尋、刻意注入的 4xx 與持續正常的指標抓取](docs/assets/grafana-monitoring.png)
+
+2026-12-15 本機演練截圖。第二批 30 次請求包含 6 次刻意送出的無效輸入，產生 20% 的批次錯誤率。恢復正常輸入後，下一批 30 次均成功。圖中的百分比刻度與版本顯示後續已調整。[監控操作](docs/MONITORING.md) · [量測範圍與報告](reports/mon_001.md)
+
+## 資料與授權範圍
+
+NVIDIA 資料卡與 [MiniLM 設定](configs/dense.yaml) 標示 Apache-2.0。原始 IBM TechQA 文件的使用與再散布須另核對下載包中的授權條款。來源 contexts 僅作候選，以 [IBM 標註對齊結果](reports/data003_labels.md) 作為已知正例。訓練與驗證共用搜尋語料，題目和監督訊號按群組隔離。Frozen test 保留給最終評估。
+
+以下保留各階段的重建指令。設計見 [PROJECT.md](PROJECT.md) 與 [EXECUTION_GUIDE.md](EXECUTION_GUIDE.md)。
 
 ## 開發環境
 
@@ -111,7 +173,7 @@ PYTHONPATH=src uv run --locked python scripts/run_baseline.py --retriever bm25 -
 [`reports/index_001/bundle.json`](reports/index_001/bundle.json) 記錄 RET-002 的固定 MiniLM revision、向量索引、切塊語料和切分來源。備妥同目錄下的 `embeddings.parquet` 與 `embeddings.manifest.json`、repo 內的 `data/processed/chunks.parquet`，以及 WSL Hugging Face 快取中的固定版 MiniLM 模型。在 WSL 的 repo 根目錄執行下列指令，把 `index_path` 設成實際向量檔路徑。
 
 ```bash
-index_path="$HOME/techqa-runs/ret-002-base/embeddings.parquet"
+index_path="$HOME/techqa-runs/minilm-base.WP7SOB/embeddings.parquet"
 PYTHONPATH=src HF_HUB_OFFLINE=1 uv run --locked --offline --group dense \
   python -m scripts.verify_index_bundle --manifest reports/index_001/bundle.json \
   --embeddings "$index_path" --query "How do I configure a storage pool?"
@@ -196,7 +258,7 @@ PYTHONPATH=src uv run --locked --group dense python scripts/run_baseline.py \
 
 ```bash
 PYTHONPATH=src uv run --locked --group dense python scripts/evaluate_candidate.py \
-  --base "$HOME/techqa-runs/ret-002-base/embeddings.parquet" \
+  --base "$HOME/techqa-runs/minilm-base.WP7SOB/embeddings.parquet" \
   --candidate-80 "$HOME/techqa-runs/minilm-smoke-02/embeddings.parquet" \
   --candidate-284 "$HOME/techqa-runs/minilm-284/embeddings.parquet"
 ```

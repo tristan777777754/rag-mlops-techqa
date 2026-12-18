@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-18
-> **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：保留 INDEX-001，整理最終展示**。
+> 更新日期：2026-12-19
+> **目前階段：DOC-001 已完成，CT-001 進入最終展示驗收。INDEX-001 保持原版。**
+> **下一步：保留 INDEX-001，待 Docker Desktop 可用時複驗即時監控展示**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | CT-001 |
-| Status | IN_PROGRESS（Phase B 實驗完成，品質門檻 FAIL，最終展示待完成） |
-| Completed | `18 / 19`（以表格任務 ID 為準） |
-| Current blocker | MRR@10 和 nDCG@10 退步，未登錄候選 |
-| Last verified Git commit | `902074f` 加 Phase B 工作區變更 |
+| Active task | CT-001 最終展示驗收 |
+| Status | DOC-001 文件完成，CT-001 保留待驗收 |
+| Completed | `19 / 20`（原清單 18 / 19，另依 EXECUTION_GUIDE Week 10 納入 DOC-001） |
+| Current blocker | Docker Desktop 引擎未連線，本輪未複驗 Grafana。V3 仍維持 FAIL |
+| Last verified Git commit | `ea14063` 加 DOC-001 工作區變更 |
 | Last passing tests | WSL 完整 pytest 87 passed，Ruff lint、格式和 uv lock --check 通過 |
-| Next task after active | 最終展示 |
-| Last session summary | 已核對權重、71 步 Loss 與 MLflow。V3 未放行，保留 INDEX-001。 |
+| Next task after active | 確認最終評估方案，維持 test 封存 |
+| Last session summary | 完成 README、RUNBOOK、展示素材與本機重現紀錄。Dense 排名與驗證指標一致。 |
 
 ## 任務清單
 
@@ -65,6 +65,7 @@
 - [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [x] **MON-002** — 2026-12-16 [回饋與人工審核流程](docs/FEEDBACK.md) · [真人驗收與匯出證據](reports/mon_002.md)
 - [ ] **CT-001** — [Phase A 已驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md) · [50 題審核結果](reports/ai50.md) · [Phase B 實驗完成](reports/ct_001_phase_b.md)，最終展示待完成。
+- [x] **DOC-001** — 2026-12-19 [README](README.md) · [操作手冊](docs/RUNBOOK.md) · [五分鐘展示](docs/DEMO.md) · [本機驗收紀錄](reports/doc_001.md)。
 
 ## Gate Journal（在推進下一階段前填寫）
 
@@ -75,6 +76,10 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-19 DOC-001 文件與展示
+
+新增架構圖、實驗摘要動畫、監控截圖、展示講稿、履歷摘要、重現與故障處理手冊。[驗收紀錄](reports/doc_001.md)涵蓋新 WSL 環境的 87 項測試、INDEX-001 載入、真實 API、受控 422、合成回滾及 Git checkout 上的 dense val 重跑。89 題排名及指標一致。Compose config 通過，Desktop 引擎不可用，保留即時監控複驗。未改動現役版本或使用 frozen test。
 
 ### 2026-12-18 CT-001 Phase B 實驗收尾
 

@@ -2,7 +2,7 @@
 
 > 更新日期：2026-12-18
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：CT-001 Phase B 實驗決策**。
+> **下一步：保留 INDEX-001，整理最終展示**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
@@ -10,13 +10,13 @@
 | 欄位 | 目前內容 |
 |---|---|
 | Active task | CT-001 |
-| Status | IN_PROGRESS（Phase A 使用者驗收完成，Phase B 未啟動） |
+| Status | IN_PROGRESS（Phase B 實驗完成，品質門檻 FAIL，最終展示待完成） |
 | Completed | `18 / 19`（以表格任務 ID 為準） |
-| Current blocker | 無，完整實驗待決策，僅一筆人工回饋 |
-| Last verified Git commit | `fa495dc` 加 CT-001 Phase A 工作區變更 |
-| Last passing tests | WSL 完整 pytest 79 passed，Ruff lint 和格式通過 |
-| Next task after active | CT-001 Phase B 與最終展示 |
-| Last session summary | 使用者重跑後四項產物 SHA256 一致，MLflow 已記錄，部分索引未登錄。 |
+| Current blocker | MRR@10 和 nDCG@10 退步，未登錄候選 |
+| Last verified Git commit | `902074f` 加 Phase B 工作區變更 |
+| Last passing tests | WSL 完整 pytest 87 passed，Ruff lint、格式和 uv lock --check 通過 |
+| Next task after active | 最終展示 |
+| Last session summary | 已核對權重、71 步 Loss 與 MLflow。V3 未放行，保留 INDEX-001。 |
 
 ## 任務清單
 
@@ -64,7 +64,7 @@
 
 - [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [x] **MON-002** — 2026-12-16 [回饋與人工審核流程](docs/FEEDBACK.md) · [真人驗收與匯出證據](reports/mon_002.md)
-- [ ] **CT-001** — [Phase A 已於 2026-12-18 驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md)，完整實驗與最終展示待完成。
+- [ ] **CT-001** — [Phase A 已驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md) · [50 題審核結果](reports/ai50.md) · [Phase B 實驗完成](reports/ct_001_phase_b.md)，最終展示待完成。
 
 ## Gate Journal（在推進下一階段前填寫）
 
@@ -75,6 +75,26 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-18 CT-001 Phase B 實驗收尾
+
+核對 run-rmd6lccr 的模型權重與 MLflow 71 筆 Loss。使用相同的 71 組訓練批次在 eval 模式重測，原始 MiniLM 與 V3 的平均 Loss 分別為 0.079143 和 0.005951。驗證集 Recall@5 持平，MRR@10 與 nDCG@10 下降，維持 FAIL，保留 INDEX-001。依使用者決定略過逐題錯誤分析，未執行 Hard Negative Mining。提交前重跑 `python -m pytest -q` 共 87 passed，`ruff check .`、`ruff format --check .` 和 `uv lock --check` 均通過。
+
+### 2026-12-18 CT-001 Phase B 完整驗證
+
+執行 `python -m scripts.train_candidate --full --v3 --cuda`，run-rmd6lccr 使用 CPU 微調、GPU 編碼 195348 段。MLflow 1d4e198f9e694ef6863ac47a18e0b0d5 FINISHED，gate FAIL，未登錄或部署，未開啟 test。[完整結果與重現](reports/ct_001_phase_b.md)。DVC status 同步，核對模型、索引、驗證及程式指紋。python -m pytest -q 87 passed，ruff check .、ruff format --check .、uv lock --check 通過。
+
+### 2026-12-18 CT-001 建立 feedback_dataset_v3
+
+[重建與驗收](docs/CONTINUOUS_TRAINING.md)。WSL 產物 ~/techqa-runs/ct-001/dataset-v3/feedback_dataset_v3，DVC b73bc90299d52f9bdb4faa29f582a006.dir，Parquet SHA256 1bdbf4d4a2a8176fe2d54d74bb13a9f5b6bb539b924c33159bdedac0e6aaccbb。tristan 核准五筆，對比原版換段五筆（含三筆換文件），其餘 279 筆完全一致。DEV_Q093、TRAIN_Q545 題目首尾空白經既有流程移除。相較 v2 多換四段。所有配對屬 train，新增文件未改變凍結群組。DVC status 同步，python -m pytest -q 83 passed，ruff check . 與 ruff format --check . 通過。未訓練、未發布。
+
+### 2026-12-18 CT-001 選擇性人工審核完成
+
+`python3 -m scripts.review_ai50 list` 顯示 approved 4、pending 46。核對 proposals SHA256、題號和選取的 chunk ID，確認 tristan 核准第 29、33、47、48 題。第 2、16 題口頭暫緩。詳見[成果](reports/ai50.md)。未匯入或重訓。
+
+### 2026-12-18 CT-001 訓練集 AI 初審
+
+從 262 題、219 群組抽取 50 個不同群組，排除 DEV_Q011。原片段 13、同文件不同段 3、不同文件 8、保留 26。未核准或匯入訓練。WSL 執行 `python -m pytest -q` 80 passed，`ruff check .` 和 `ruff format --check .` 通過。已驗證 list、show 2 和 50 個唯一題號各有五個分數。詳見[清單](reports/ai50.md)。
 
 ### 2026-12-18 — CT-001 Phase A 使用者重跑驗收
 

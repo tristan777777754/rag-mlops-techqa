@@ -19,6 +19,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--cuda", action="store_true")
     parser.add_argument("--checkpoint", type=Path, help="Local TRAIN-001 checkpoint")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
@@ -35,7 +36,7 @@ def main() -> None:
     model = SentenceTransformer(
         model_id,
         revision=config["revision"] if args.checkpoint is None else None,
-        device="cpu",
+        device="cuda" if args.cuda else "cpu",
     )
     if model.max_seq_length != config["max_seq_length"]:
         raise ValueError("Model max sequence length differs from config")
@@ -84,6 +85,8 @@ def main() -> None:
                 )
             )
             count += batch.num_rows
+            if count % 8192 == 0:
+                print(f"Indexed {count}/{parquet.metadata.num_rows}", flush=True)
             if count == args.limit:
                 break
     embedding_sha256 = sha256(args.output)
@@ -104,6 +107,17 @@ def main() -> None:
     }
     if args.checkpoint is not None:
         manifest["local_checkpoint"] = True
+    if args.cuda:
+        import torch
+
+        manifest["encoder_runtime"] = {
+            "gpu": torch.cuda.get_device_name(),
+            "cuda": torch.version.cuda,
+            "torch": str(torch.__version__),
+            "batch_size": 32,
+            "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
+            "peak_reserved_bytes": torch.cuda.max_memory_reserved(),
+        }
     manifest_path = args.output.with_suffix(".manifest.json")
 
     with manifest_path.open("x", encoding="utf-8") as stream:

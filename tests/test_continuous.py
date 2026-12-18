@@ -8,6 +8,27 @@ from techqa_rag.continuous import merge_pairs
 from techqa_rag.release.bundle import sha256
 
 
+def test_v3_rejects_tampered_snapshot(tmp_path, monkeypatch):
+    from scripts import build_feedback_v3
+
+    monkeypatch.setattr(build_feedback_v3, "OUTPUT", tmp_path)
+    src = tmp_path / "feedback_dataset_v3"
+    src.mkdir()
+    (src / "metadata.json").write_text("{}")
+    with pytest.raises(ValueError, match="V3 fingerprint mismatch"):
+        ct.copy_v3(tmp_path / "copy", {})
+
+
+@pytest.mark.parametrize(
+    "flags", [["--v3"], ["--cuda"], ["--full", "--v3", "--feedback", "v2.json"]]
+)
+def test_invalid_phase_b_options(flags, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["train_candidate", *flags])
+    with pytest.raises(SystemExit) as exc:
+        ct.main()
+    assert exc.value.code == 2
+
+
 def merge(doc="a", decision="approved", qid="q", count=1, chunk="new"):
     base = [
         {

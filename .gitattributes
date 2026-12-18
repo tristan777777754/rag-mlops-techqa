@@ -6,3 +6,4 @@ reports/index_001/bundle.json text eol=lf
 reports/data003_labels.md text eol=lf
 scripts/feedback_local.sh text eol=lf
 scripts/ct_local.sh text eol=lf
+configs/ct_gpu_requirements.txt text eol=lf

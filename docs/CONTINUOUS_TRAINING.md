@@ -1,4 +1,23 @@
-# CT-001 Phase A 操作手冊
+# CT-001 持續訓練操作手冊
+
+## 獨立檢查已建立的 v3
+
+在 WSL 專案根目錄執行。v3 是獨立候選資料集，以下 Phase A 訓練流程仍使用 v2。
+
+```bash
+export V3="$HOME/techqa-runs/ct-001/dataset-v3"
+cat "$V3/feedback_dataset_v3/metadata.json"
+(cd "$V3" && "$HOME/.cache/techqa/ct001-venv/bin/dvc" status)
+```
+
+首次建立才執行下列命令。需要原始 MON-002 匯出與 SQLite、ai50 的 proposals.json 和第 29、33、47、48 題決定檔、固定資料快照及 Phase A 環境。既有目錄不覆寫。不要提交含審核者與追蹤識別碼的 approvals.json。
+
+```bash
+export PATH="$HOME/.cache/techqa/ct001-venv/bin:$PATH"
+PYTHONPATH=src DVC_NO_ANALYTICS=1 python -m scripts.build_feedback_v3
+```
+
+依固定雜湊驗證五筆核准，將新文件加入分組檢查，要求原分組與加入後的分組完全相同。僅允許本批核對過的跨文件替換。資料集使用單一正例，舊片段仍保留於原版，不能據此視為負例。檢查涵蓋固定分組規則，無法排除未識別的語意近似。
 
 ## 先看資料，再跑小規模驗證
 
@@ -32,7 +51,26 @@ cd ~/techqa-mlflow
 uv run --locked --no-sync mlflow ui --backend-store-uri "sqlite:///$HOME/techqa-mlflow/tracking/mlflow.db" --host 127.0.0.1 --port 5001
 ```
 
-## 完整候選路徑（Phase B 尚未實跑）
+## Phase B 完整候選訓練與驗證
+
+本輪採用 `--full --v3 --cuda`。V3 固定為上述五筆核准的快照。程式比對三個檔案的 SHA256、目前的核准紀錄、基準 release 和 DVC 目錄版本。任何一項不符都會中止。要使用新的一批回饋，先重新稽核並建立新的資料版本。V3 模式使用固定來源，不搭配自訂的 DB、base 或 feedback。
+
+在 WSL 專案根目錄重現時，先確認 GPU 可用且沒有其他大型工作。訓練與驗證使用原本的 CPU 環境。只有全語料編碼使用獨立的 CUDA 環境。下列第一組指令僅用於首次建立獨立環境。
+
+```bash
+nvidia-smi
+uv venv --python 3.11.18 "$HOME/.cache/techqa/ctgpu"
+uv pip install --python "$HOME/.cache/techqa/ctgpu/bin/python" -r configs/ct_gpu_requirements.txt
+"$HOME/.cache/techqa/ctgpu/bin/python" -c 'import torch; print(torch.ones(2, device="cuda"))'
+```
+
+每次執行以下指令都會訓練一個新模型並生成完整索引。只看結果請依照[本輪報告](../reports/ct_001_phase_b.md)讀取現有 run。
+
+```bash
+bash scripts/ct_local.sh --full --v3 --cuda
+```
+
+編碼 batch 固定 32，長度上限 256。若 GPU 記憶體不足，保留失敗記錄，改用 `bash scripts/ct_local.sh --full --v3` 以 CPU 重跑。請勿沿用未完成的索引。訓練記錄沿用 `model/smoke_run.json` 檔名，確認 `pipeline.json` 中 mode 為 full 及 sampled_pairs 為 284。MLflow 在驗證後才建立 run，UI 顯示的 Duration 不代表整條流程耗時。
 
 只有決定投入長時間 CPU 運算時才使用 `bash scripts/ct_local.sh --full`。訓練、編碼、驗證的逾時分別為 1、6、0.5 小時。沿用 train_embedding_smoke.py 的一輪訓練設定，輸入完整 V2。重新編碼全部語料，核對 checkpoint、索引指紋與覆蓋率，執行 val 的 scripts.run_baseline，對照 reports/baselines/dense_val.json。比較相同查詢、已知正向文件、分母與評估政策。依 configs/release.yaml 檢查 Recall@5、MRR@10、nDCG@10 均不得下降。平手可能過門檻，不能宣稱提升。
 

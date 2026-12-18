@@ -55,6 +55,7 @@ def track(root: Path, store: Path) -> None:
             "model/smoke_run.json",
         ),
     )
+    key = "dataset_v3" if "dataset_v3" in info else "dataset_v2"
     with mlflow.start_run(experiment_id=eid, run_name=root.name) as run:
         rid = run.info.run_id
         mlflow.set_tags(
@@ -67,8 +68,12 @@ def track(root: Path, store: Path) -> None:
         mlflow.log_params(
             {
                 **{k: v for k, v in train.items() if k not in ("step_losses", "data")},
-                **{k: v for k, v in info["pairs"].items() if k != "overlay"},
-                "dataset_v2": info["dataset_v2"],
+                **{
+                    k: v
+                    for k, v in info["pairs"].items()
+                    if k not in ("overlay", "bundle", "sources", "audit")
+                },
+                key: info[key],
                 "index_version": index["index_version"],
                 "chunker_version": index["chunker_version"],
                 "loss": "masked in-batch cross entropy",
@@ -82,7 +87,7 @@ def track(root: Path, store: Path) -> None:
         for name in (
             "pipeline.json",
             "gate.json",
-            "feedback_dataset_v2.dvc",
+            f"feedback_{key}.dvc",
             "model/smoke_run.json",
         ):
             mlflow.log_artifact(str(root / name))

@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -153,6 +154,32 @@ def gate(root: Path, full: bool) -> dict:
     }
 
 
+def copy_v3(dataset: Path, config: dict) -> None:
+    from scripts.build_feedback_v3 import OUTPUT, approvals
+    from techqa_rag.feedback import load_pool
+
+    src = OUTPUT / "feedback_dataset_v3"
+    dataset.mkdir()
+    for name, expected in {
+        "metadata.json": "5dbdc7ef16dd8db6dc8994f9a66a2a391065b576c949297ec830fc401f392b3b",
+        "train_pairs.parquet": "1bdbf4d4a2a8176fe2d54d74bb13a9f5b6bb539b924c33159bdedac0e6aaccbb",
+        "approvals.json": "5ce0699bb7be9c8541b1d6b6b5c96da8f269dd3c14f818f4e2d6e0a894adf806",
+    }.items():
+        target = dataset / name
+        shutil.copyfile(src / name, target)
+        if sha256(target) != expected:
+            raise ValueError(f"V3 fingerprint mismatch: {name}")
+    meta = read(dataset / "metadata.json")
+    if (
+        meta["release_id"] != sha256(BUNDLE)
+        or meta["release_id"] != config["base_release"]
+        or meta["base_pairs_sha256"] != config["base_pairs_sha256"]
+        or read(dataset / "approvals.json")
+        != approvals(load_pool(), meta["release_id"])
+    ):
+        raise ValueError("V3 release or approval mismatch")
+
+
 def pipeline(args, root: Path) -> None:
     config = yaml.safe_load(Path("configs/ct.yaml").read_bytes())
     bundle = read(BUNDLE)
@@ -160,23 +187,37 @@ def pipeline(args, root: Path) -> None:
     if sha256(TRACKER / "uv.lock") != config["mlflow_lock_sha256"]:
         raise ValueError("Unexpected MLflow environment")
     run("uv", "sync", "--check", "--locked", cwd=TRACKER)
-    feedback = args.feedback
-    if feedback is None:
-        feedbacks = list(args.db.parent.glob("candidates-*.json"))
-        if len(feedbacks) != 1:
-            raise ValueError("Specify one current approved export with --feedback")
-        feedback = feedbacks[0]
-    prepare(root, args.base, feedback, args.db, config)
-    dataset = root / "feedback_dataset_v2"
+    key = "dataset_v3" if args.v3 else "dataset_v2"
+    dataset = root / f"feedback_{key}"
+    encoder = sys.executable
+    if args.cuda:
+        encoder = HOME / ".cache/techqa/ctgpu/bin/python"
+        freeze = subprocess.check_output(["uv", "pip", "freeze", "--python", encoder])
+        if freeze != Path("configs/ct_gpu_requirements.txt").read_bytes():
+            raise ValueError("CUDA environment differs from pinned versions")
+    if args.v3:
+        copy_v3(dataset, config)
+    else:
+        feedback = args.feedback
+        if feedback is None:
+            feedbacks = list(args.db.parent.glob("candidates-*.json"))
+            if len(feedbacks) != 1:
+                raise ValueError("Specify one current approved export with --feedback")
+            feedback = feedbacks[0]
+        prepare(root, args.base, feedback, args.db, config)
     run("dvc", "init", "--no-scm", cwd=root)
     run("dvc", "add", dataset.name, cwd=root)
-    dvc = root / "feedback_dataset_v2.dvc"
+    dvc = root / f"feedback_{key}.dvc"
     version = yaml.safe_load(dvc.read_bytes())["outs"][0]["md5"]
-    print("Dataset v2", version, flush=True)
+    if args.v3 and version != "b73bc90299d52f9bdb4faa29f582a006.dir":
+        raise ValueError("V3 DVC mismatch")
+    print(key, version, flush=True)
     pairs = dataset if args.full else root / "smoke"
     source_files = [
         Path(__file__),
         Path("scripts/ct_tracking.py"),
+        Path("configs/ct_gpu_requirements.txt"),
+        Path("scripts/build_feedback_v3.py"),
         Path("scripts/ct_local.sh"),
         Path("scripts/train_embedding_smoke.py"),
         Path("scripts/embed_corpus.py"),
@@ -195,8 +236,8 @@ def pipeline(args, root: Path) -> None:
             str(p.relative_to(Path.cwd()) if p.is_absolute() else p): sha256(p)
             for p in source_files
         },
-        "dataset_v2": version,
-        "dataset_v2_sha256": sha256(dataset / "train_pairs.parquet"),
+        key: version,
+        f"{key}_sha256": sha256(dataset / "train_pairs.parquet"),
         "pairs": read(pairs / "metadata.json"),
         "ct": config,
         "baseline_sha256": sha256(BASE_REPORT),
@@ -221,9 +262,10 @@ def pipeline(args, root: Path) -> None:
     embeddings = root / "embeddings.parquet"
     limit = [] if args.full else ["--limit", str(config["smoke_chunks"])]
     run(
-        sys.executable,
+        encoder,
         "-m",
         "scripts.embed_corpus",
+        *(["--cuda"] if args.cuda else []),
         "--checkpoint",
         checkpoint,
         "--output",
@@ -263,7 +305,11 @@ def main():
         type=Path,
         default=HOME / "techqa-runs/train001-pairs-284/train_pairs.parquet",
     )
+    parser.add_argument("--v3", action="store_true")
+    parser.add_argument("--cuda", action="store_true", help="CUDA corpus encoding only")
     args = parser.parse_args()
+    if (args.v3 and (not args.full or args.feedback)) or (args.cuda and not args.full):
+        parser.error("--v3 and --cuda require --full; --v3 cannot use --feedback")
     parent = HOME / "techqa-runs/ct-001"
     parent.mkdir(parents=True, exist_ok=True)
     root = Path(mkdtemp(prefix="run-", dir=parent))

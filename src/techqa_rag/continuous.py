@@ -15,6 +15,8 @@ def merge_pairs(
     pool: dict[str, str],
     chunks: dict[str, dict],
     train: set[str],
+    *,
+    audited_moves: frozenset[tuple[str, str, str]] = frozenset(),
 ) -> tuple[list[dict], list[dict]]:
     pairs = {r["query_id"]: r for r in base}
     if not labels or len(pairs) != len(base) or not pairs.keys() <= train:
@@ -40,7 +42,11 @@ def merge_pairs(
         old = pairs.get(q)
         chunk = chunks[c]
         if old and (
-            old["positive_doc_id"] != chunk["doc_id"] or old["query"].strip() != pool[q]
+            old["query"].strip() != pool[q]
+            or (
+                old["positive_doc_id"] != chunk["doc_id"]
+                and (q, old["positive_chunk_id"], c) not in audited_moves
+            )
         ):
             raise ValueError("Document or question conflict requires review")
         previous = old["positive_chunk_id"] if old else None

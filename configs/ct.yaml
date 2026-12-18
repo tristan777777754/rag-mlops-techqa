@@ -1,0 +1,7 @@
+schema_version: 1
+base_pairs_sha256: 8242626790bd931e5ed207fd45448404d9d7b1f592baba98985d07bb49813d34
+base_release: 1cd4293e3df6cea45e41e0ece645afc542841134f8fc2b7bca73483fc409e456
+smoke_pairs: 4
+smoke_chunks: 32
+seed: 42
+mlflow_lock_sha256: d55f0ce276e5ec55fe3c56c7b59abb75a672d1e8df275a10e6ca1036b4450f7b

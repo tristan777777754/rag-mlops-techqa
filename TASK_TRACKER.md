@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-16
+> 更新日期：2026-12-18
 > **目前階段：ENV-001、REPO-001、DATA-001、DATA-003、DATA-002、DATA-004 已完成；Gate A 對 NVIDIA 來源 contexts 直接作 gold 的使用不放行**
-> **下一步：CT-001（Week 10）**。
+> **下一步：CT-001 Phase B 實驗決策**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | 無 |
-| Status | MON-002 DONE（真人審核與匯出驗證通過） |
+| Active task | CT-001 |
+| Status | IN_PROGRESS（Phase A 使用者驗收完成，Phase B 未啟動） |
 | Completed | `18 / 19`（以表格任務 ID 為準） |
-| Current blocker | 無，候選標註尚未合併或用於訓練 |
-| Last verified Git commit | `32c89a6` 加 MON-002 工作區變更 |
-| Last passing tests | WSL 完整 pytest 67 passed，Ruff lint 和格式通過 |
-| Next task after active | `CT-001`（Week 10） |
-| Last session summary | DEV_Q011 的第二名片段經人工核准，匯出 1 筆候選正例，已核對 SHA256、切分、版本和 SQLite。 |
+| Current blocker | 無，完整實驗待決策，僅一筆人工回饋 |
+| Last verified Git commit | `fa495dc` 加 CT-001 Phase A 工作區變更 |
+| Last passing tests | WSL 完整 pytest 79 passed，Ruff lint 和格式通過 |
+| Next task after active | CT-001 Phase B 與最終展示 |
+| Last session summary | 使用者重跑後四項產物 SHA256 一致，MLflow 已記錄，部分索引未登錄。 |
 
 ## 任務清單
 
@@ -64,7 +64,7 @@
 
 - [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [x] **MON-002** — 2026-12-16 [回饋與人工審核流程](docs/FEEDBACK.md) · [真人驗收與匯出證據](reports/mon_002.md)
-- [ ] **CT-001** — candidate retraining、release gate、final demo + docs；證據：end-to-end reproducible demo。
+- [ ] **CT-001** — [Phase A 已於 2026-12-18 驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md)，完整實驗與最終展示待完成。
 
 ## Gate Journal（在推進下一階段前填寫）
 
@@ -75,6 +75,16 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+### 2026-12-18 — CT-001 Phase A 使用者重跑驗收
+
+- 使用者以 `bash scripts/ct_local.sh` 產生 `run-1p0n7xxa`。與 `run-6eh1vjas` 比對，V2 訓練資料、四筆抽樣、模型權重及 32 筆向量索引的 SHA256 均一致。
+- MLflow 顯示 Finished，gate.json 與 tracking.json 均為 BLOCKED，candidate_version 為 null。未執行完整驗證或發布。[驗收證據](reports/ct_001_phase_a.md)
+
+### 2026-12-17 — CT-001 Phase A 持續訓練
+
+- 兩次 CPU smoke 產生相同的 V2 DVC 版本。4 筆 train 配對、1 步更新、32 個向量，MLflow 讀回 FINISHED，品質門檻 BLOCKED。完整候選登錄僅以隔離合成產物驗證，不更動線上版本。
+- WSL pytest 79 passed，Ruff lint 與 69 個檔案格式、uv.lock、Bash 語法通過。[執行紀錄與限制](reports/ct_001_phase_a.md)
 
 ### 2026-12-16 — MON-002 真人審核與匯出
 

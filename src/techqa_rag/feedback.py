@@ -154,7 +154,7 @@ class Store:
                 "INSERT INTO reviews VALUES(?,?,?,?)", (fid, reviewer, decision, now())
             )
 
-    def export(self) -> Path:
+    def approved_snapshot(self) -> bytes:
         if file_hash(BUNDLE) != self.release or self.pool != load_pool():
             raise ValueError("Training pool or release changed")
         bundle = json.loads(BUNDLE.read_bytes())
@@ -193,7 +193,10 @@ class Store:
                 for q, c in sorted(labels)
             ],
         }
-        data = (json.dumps(artifact, sort_keys=True, indent=2) + "\n").encode()
+        return (json.dumps(artifact, sort_keys=True, indent=2) + "\n").encode()
+
+    def export(self) -> Path:
+        data = self.approved_snapshot()
         target = self.path.parent / f"candidates-{sha256(data).hexdigest()}.json"
         try:
             with target.open("xb") as stream:

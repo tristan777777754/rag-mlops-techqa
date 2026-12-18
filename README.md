@@ -1,5 +1,7 @@
 # TechQA RAG MLOps
 
+[CT-001 持續訓練操作手冊](docs/CONTINUOUS_TRAINING.md) · [Phase A 本機驗證](reports/ct_001_phase_a.md)
+
 [MON-002 回饋提交與人工審核](docs/FEEDBACK.md) · [本機驗證紀錄](reports/mon_002.md)
 
 [MON-001 本機監控操作手冊](docs/MONITORING.md) · [受控負載驗收報告](reports/mon_001.md)

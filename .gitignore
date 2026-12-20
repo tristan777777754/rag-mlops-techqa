@@ -20,6 +20,8 @@ htmlcov/
 data/raw/
 data/processed/
 data/review/
+data/feedback/
+*.sqlite3*
 artifacts/models/
 artifacts/indexes/
 mlruns/

@@ -1,16 +1,20 @@
 import logging
 import os
+import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from itertools import islice
 from pathlib import Path
-from uuid import uuid4
+from secrets import compare_digest
+from typing import Annotated
+from uuid import UUID, uuid4
 
 import pyarrow.parquet as pq
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
+from techqa_rag.feedback import Store, load_pool
 from techqa_rag.release.bundle import load_bundle, sha256
 from techqa_rag.release.pointer import read_pointer, resolve_release
 from techqa_rag.serving.metrics import SearchMetrics
@@ -21,6 +25,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.index = None
+    app.state.feedback = None
     app.state.metrics = SearchMetrics()
 
     try:
@@ -56,6 +61,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception:
         logger.exception("Failed to load the RET-002 retrieval bundle")
 
+    if (db := os.getenv("TECHQA_FEEDBACK_DB")) and app.state.index is not None:
+        token = os.getenv("TECHQA_FEEDBACK_TOKEN", "")
+        if pointer is not None or len(token) < 32 or not token.isascii():
+            raise RuntimeError(
+                "Feedback requires INDEX-001 and a 32+ character ASCII token"
+            )
+        app.state.feedback = Store(Path(db), release_id, load_pool())
     yield
 
 
@@ -100,6 +112,7 @@ def health_ready(request: Request) -> JSONResponse:
 
 
 class SearchRequest(BaseModel):
+    feedback_consent: StrictBool = False
     question: str = Field(min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=20)
     include_scores: bool = True
@@ -110,11 +123,53 @@ class SearchRequest(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+def authorized_store(request: Request) -> Store:
+    store = request.app.state.feedback
+    if store is None:
+        raise HTTPException(404, "Feedback disabled")
+    expected = "Bearer " + os.environ["TECHQA_FEEDBACK_TOKEN"]
+    if not compare_digest(
+        request.headers.get("authorization", "").encode(), expected.encode()
+    ):
+        raise HTTPException(401, "Bearer token required")
+    return store
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query_id: UUID
+    rating: int = Field(strict=True, ge=1, le=5)
+    chosen_relevant_chunk_ids: list[
+        Annotated[str, Field(min_length=1, max_length=256)]
+    ] = Field(max_length=20)
+
+
+@app.post("/v1/feedback", status_code=201)
+def feedback(
+    body: FeedbackRequest, store: Annotated[Store, Depends(authorized_store)]
+) -> dict[str, str]:
+    try:
+        fid = store.submit(
+            str(body.query_id), body.rating, body.chosen_relevant_chunk_ids
+        )
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(409, "Feedback already submitted") from exc
+    return {"feedback_id": fid, "review_status": "pending"}
+
+
 @app.post("/v1/search")
 def search(body: SearchRequest, request: Request):
     index = request.app.state.index
     if index is None:
         raise HTTPException(status_code=503, detail="Search index is not ready")
+
+    store = authorized_store(request) if body.feedback_consent else None
+    if store and body.question not in store.sources:
+        raise HTTPException(422, "Use an eligible training question for feedback")
 
     with request.app.state.metrics.retrieval.time():
         hits = list(islice(index.search(body.question), body.top_k))
@@ -154,8 +209,15 @@ def search(body: SearchRequest, request: Request):
                 result["score"] = hit.score
             results.append(result)
 
+    query_id = str(uuid4())
+    trace = {}
+    if store:
+        trace["trace_id"] = store.record(
+            query_id, body.question, [r["chunk_id"] for r in results]
+        )
     return {
-        "query_id": str(uuid4()),
+        "query_id": query_id,
+        **trace,
         "release_id": request.app.state.release_id,
         **request.app.state.versions,
         "results": results,

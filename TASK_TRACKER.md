@@ -1,22 +1,22 @@
 # TechQA RAG MLOps — Task Tracker
 
-> 更新日期：2026-12-19
-> **目前階段：DOC-001 已完成，CT-001 進入最終展示驗收。INDEX-001 保持原版。**
-> **下一步：保留 INDEX-001，待 Docker Desktop 可用時複驗即時監控展示**。
+> 更新日期：2026-12-20
+> **目前階段：CT-001 本機展示驗收通過。INDEX-001 保持原版。**
+> **下一步：維持 test 封存，另議最終 A/B 方案**。
 > 指令與驗收見 [`EXECUTION_GUIDE.md`](EXECUTION_GUIDE.md)。**每次開工先讀本檔。**
 
 ## Dashboard（每次結束工作務必更新）
 
 | 欄位 | 目前內容 |
 |---|---|
-| Active task | CT-001 最終展示驗收 |
-| Status | DOC-001 文件完成，CT-001 保留待驗收 |
-| Completed | `19 / 20`（原清單 18 / 19，另依 EXECUTION_GUIDE Week 10 納入 DOC-001） |
-| Current blocker | Docker Desktop 引擎未連線，本輪未複驗 Grafana。V3 仍維持 FAIL |
-| Last verified Git commit | `ea14063` 加 DOC-001 工作區變更 |
+| Active task | 無 |
+| Status | CT-001 本機展示完成，未正式發布 |
+| Completed | `20 / 20`（原清單 19 / 19，另依 EXECUTION_GUIDE Week 10 納入 DOC-001） |
+| Current blocker | 本機展示無阻塞。V3 仍維持 FAIL |
+| Last verified Git commit | `3878833` |
 | Last passing tests | WSL 完整 pytest 87 passed，Ruff lint、格式和 uv lock --check 通過 |
 | Next task after active | 確認最終評估方案，維持 test 封存 |
-| Last session summary | 完成 README、RUNBOOK、展示素材與本機重現紀錄。Dense 排名與驗證指標一致。 |
+| Last session summary | INDEX-001 搜尋、Dense 重現、Grafana 8 面板查詢及合成回滾測試通過。 |
 
 ## 任務清單
 
@@ -64,7 +64,7 @@
 
 - [x] **MON-001** — 2026-12-15 [Grafana/Prometheus 與受控負載實測](reports/mon_001.md) · [操作手冊](docs/MONITORING.md)
 - [x] **MON-002** — 2026-12-16 [回饋與人工審核流程](docs/FEEDBACK.md) · [真人驗收與匯出證據](reports/mon_002.md)
-- [ ] **CT-001** — [Phase A 已驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md) · [50 題審核結果](reports/ai50.md) · [Phase B 實驗完成](reports/ct_001_phase_b.md)，最終展示待完成。
+- [x] **CT-001** — [Phase A 已驗收](reports/ct_001_phase_a.md) · [操作手冊](docs/CONTINUOUS_TRAINING.md) · [50 題審核結果](reports/ai50.md) · [Phase B 實驗完成](reports/ct_001_phase_b.md)，[本機展示通過](#ct001-demo)。
 - [x] **DOC-001** — 2026-12-19 [README](README.md) · [操作手冊](docs/RUNBOOK.md) · [五分鐘展示](docs/DEMO.md) · [本機驗收紀錄](reports/doc_001.md)。
 
 ## Gate Journal（在推進下一階段前填寫）
@@ -76,6 +76,17 @@
 | C — release | model/index 相容、品質/安全 gate pass、人工批准嗎？ | `PENDING` | — |
 
 ## 每次 Session Log（新一筆加在最上面）
+
+<a id="ct001-demo"></a>
+
+### 2026-12-20 CT-001 本機展示驗收
+
+- 版本 3878833c98a8ee7aeb230909e1575d074bdcd099。依 [Runbook](docs/RUNBOOK.md) §1–2 使用 WSL 新環境、既備資料及快取，執行 uv sync --locked --group dense --offline、python -m pytest -q（87 passed）、ruff check .、ruff format --check .（81 檔）、uv lock --check --offline，均通過。
+- verify_index_bundle 核對 INDEX-001（195348 × 384，CPU）。run_baseline --retriever dense --split val 產出 WSL 暫存 /tmp/tmp.XpSkzf1qBH/dense_val.json。與 [基準](reports/baselines/dense_val.json) 逐題文件排名、計分政策及指標一致。136 題中 45 不可回答、2 無正例，弱標籤計分 89 題。Recall@5 0.5843、MRR@10 0.4761、nDCG@10 0.5129。
+- docker start techqa-mon-api-1 techqa-mon-prometheus-1 techqa-mon-grafana-1 恢復既有本機容器，未重建映像。live、ready 正常。Runbook §3 固定查詢回傳 2 筆，首段 88e51d60eec4 與 CLI 相同，API、Grafana 與 bundle SHA-256 均為 1cd4293e3df6cea45e41e0ece645afc542841134f8fc2b7bca73483fc409e456。
+- 固定查詢前執行 python3 scripts/monitor_load.py --port 8001 --count 30 --invalid-every 5。24 次 200、6 次預期 422、0 次 5xx，成功空結果 0/24。用戶端 p50/p95 336.43/399.28 ms。Prometheus /api/v1/targets 為 up。讀 Grafana /api/dashboards/uid/techqa，經 techqa-prom 資料來源代理執行 8 個面板全部 10 條即時查詢，均成功。觀測 30 次、錯誤率 20%、抓取狀態 1，刷新設定 5s。未目視驗證版面。
+- python -m pytest -q tests/test_release_lifecycle.py tests/test_continuous.py 另跑 17 passed（包含在完整套件內）。依 §4 使用合成回滾，未更動實際指標。V3 保留 FAIL。20/20 僅計本機任務清單，Week 10 frozen test A/B 未執行，待確認方案。未升版。
+- 本輪僅更新 TASK_TRACKER.md。
 
 ### 2026-12-19 DOC-001 文件與展示
 
